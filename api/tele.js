@@ -1469,6 +1469,60 @@ module.exports = async (req, res) => {
     res.setHeader("Content-Type", "text/plain; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
     res.status(200).send(rp.join("\n")); return;
   }
+  /* ?tp=1 — soi 3 file TOPUP LOGIN của PVH17: nhận cột theo tên tiêu đề rồi gom theo tháng.
+     Dùng cùng luật với bộ đọc trên dashboard để đối chiếu số thật trước khi tin trang PVH17. */
+  if (q.tp) {
+    const DS = [
+      { ten: "Steam",   f: "tp_steam",   gid: "1811720206" },
+      { ten: "Gopay",   f: "tp_gopay",   gid: "1811720206" },
+      { ten: "Genshin", f: "tp_genshin", gid: "1620592319" }
+    ];
+    const rp = ["SOI 3 FILE TOPUP LOGIN (PVH17)"];
+    for (const d of DS) {
+      const rows = await readTab(d.gid, FILES_ALL[d.f]);
+      if (!rows) { rp.push("\n[" + d.ten + "] KHONG DOC DUOC (gid " + d.gid + ")"); continue; }
+      let hr = -1;
+      for (let r = 0; r < Math.min(rows.length, 15) && hr < 0; r++)
+        if ((rows[r] || []).some(v => /^(date|ngay)$/.test(stripD(nrm(v))))) hr = r;
+      if (hr < 0) { rp.push("\n[" + d.ten + "] " + rows.length + " dong — KHONG THAY hang tieu de co o 'Date'"); continue; }
+      const H = (rows[hr] || []).map(v => stripD(nrm(v)));
+      const tim = re => { for (let c = 0; c < H.length; c++) if (re.test(H[c])) return c; return -1; };
+      const iD = tim(/^(date|ngay)$/);
+      let iV = tim(/^co\s*vi$/); if (iV < 0) iV = tim(/^co\s*usd$/);
+      if (iV < 0) iV = tim(/gia\s*von.*vnd/); if (iV < 0) iV = tim(/^gia\s*von/);
+      const iW = tim(/phan\s*loai\s*vi/), iM = tim(/ma\s*don/);
+      if (iV < 0) { rp.push("\n[" + d.ten + "] KHONG THAY cot tien. Tieu de dong " + hr + ": " + H.filter(x => x).join(" | ")); continue; }
+      const dv = /vnd|vnđ/.test(H[iV]) ? "VND" : "USD";
+      const th = {}, vi = {}; let bo = 0, xau = [];
+      for (let r = hr + 1; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const m = nrm(row[iD]).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+        if (!m) { bo++; if (xau.length < 3 && nrm(row[iD])) xau.push("dong " + r + " ngay='" + nrm(row[iD]) + "'"); continue; }
+        let y = +m[3]; if (y < 100) y += 2000;
+        if (y < 2020) { bo++; if (xau.length < 3) xau.push("dong " + r + " ngay=" + nrm(row[iD]) + " (bo: truoc 2020)"); continue; }
+        const v = vnum(row[iV]);
+        if (iM > -1 && !nrm(row[iM]) && !v) { bo++; continue; }
+        const k = y + "-" + pad2(+m[2]);
+        (th[k] = th[k] || { n: 0, t: 0 }).n++; th[k].t += v;
+        const w = (iW > -1 ? nrm(row[iW]) : "") || "(khong ghi vi)";
+        (vi[w] = vi[w] || { n: 0, t: 0 }).n++; vi[w].t += v;
+      }
+      rp.push("\n[" + d.ten + "] gid=" + d.gid + " · " + rows.length + " dong · tieu de dong " + hr +
+              " · cot ngay=" + iD + " · cot tien=" + iV + " ('" + nrm((rows[hr] || [])[iV]) + "' = " + dv + ")" +
+              " · cot vi=" + (iW > -1 ? iW : "khong co") + " · bo qua " + bo + " dong");
+      if (xau.length) rp.push("   dong bo qua (mau): " + xau.join(" ; "));
+      const ks = Object.keys(th).sort();
+      rp.push("   THEO THANG: " + (ks.length ? "" : "(trong)"));
+      let tn = 0, tt = 0;
+      ks.forEach(k => { tn += th[k].n; tt += th[k].t;
+        rp.push("     " + k + ": " + th[k].n + " don · " + th[k].t.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + " " + dv); });
+      rp.push("     TONG: " + tn + " don · " + tt.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + " " + dv);
+      const vs = Object.keys(vi).sort((x, y) => vi[y].t - vi[x].t).slice(0, 8);
+      rp.push("   TOP VI: " + vs.map(w => w + " (" + vi[w].n + " don · " + vi[w].t.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + ")").join(" | "));
+    }
+    res.setHeader("Content-Type", "text/plain; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
+    res.status(200).send(rp.join("\n")); return;
+  }
   /* ?soi=1 — soi LỊCH BẮN: giờ VN, khung hiện tại, và dấu "đã gửi" trong KV của mấy ngày gần nhất.
      Dùng để biết báo cáo nào thực sự bắn được khung nào (GitHub hay bỏ rơi lần gõ cửa theo lịch). */
   if (q.soi) {
