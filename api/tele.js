@@ -1494,7 +1494,7 @@ module.exports = async (req, res) => {
       const iW = tim(/phan\s*loai\s*vi/), iM = tim(/ma\s*don/);
       if (iV < 0) { rp.push("\n[" + d.ten + "] KHONG THAY cot tien. Tieu de dong " + hr + ": " + H.filter(x => x).join(" | ")); continue; }
       const dv = d.dv || (/vnd|vnđ/.test(H[iV]) ? "VND" : "USD");
-      const th = {}, vi = {}; let bo = 0, xau = [];
+      const th = {}, vi = {}, ns = {}; let bo = 0, xau = [];
       for (let r = hr + 1; r < rows.length; r++) {
         const row = rows[r] || [];
         const m = nrm(row[iD]).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
@@ -1507,10 +1507,15 @@ module.exports = async (req, res) => {
         (th[k] = th[k] || { n: 0, t: 0 }).n++; th[k].t += v;
         const w = (iW > -1 ? nrm(row[iW]) : "") || "(khong ghi vi)";
         (vi[w] = vi[w] || { n: 0, t: 0 }).n++; vi[w].t += v;
+        const ten = (iN > -1 ? nrm(row[iN]) : "") || "(khong ghi ten)";
+        const tk = stripD(ten).replace(/[^a-z0-9]/g, "") || "khongghiten";
+        (ns[tk] = ns[tk] || { ten: ten, n: 0 }).n++;
       }
       rp.push("\n[" + d.ten + "] gid=" + d.gid + " · " + rows.length + " dong · tieu de dong " + hr +
               " · cot ngay=" + iD + " · cot tien=" + iV + " ('" + nrm((rows[hr] || [])[iV]) + "' = " + dv + ")" +
-              " · cot vi=" + (iW > -1 ? iW : "khong co") + " · bo qua " + bo + " dong");
+              " · cot vi=" + (iW > -1 ? iW : "khong co") +
+              " · cot nguoi xu ly=" + (iN > -1 ? iN + " ('" + nrm((rows[hr] || [])[iN]) + "')" : "KHONG THAY") +
+              " · bo qua " + bo + " dong");
       if (xau.length) rp.push("   dong bo qua (mau): " + xau.join(" ; "));
       const ks = Object.keys(th).sort();
       rp.push("   THEO THANG: " + (ks.length ? "" : "(trong)"));
@@ -1520,6 +1525,8 @@ module.exports = async (req, res) => {
       rp.push("     TONG: " + tn + " don · " + tt.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + " " + dv);
       const vs = Object.keys(vi).sort((x, y) => vi[y].t - vi[x].t).slice(0, 8);
       rp.push("   TOP VI: " + vs.map(w => w + " (" + vi[w].n + " don · " + vi[w].t.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + ")").join(" | "));
+      const nss = Object.keys(ns).sort((x, y) => ns[y].n - ns[x].n);
+      rp.push("   NGUOI XU LY (" + nss.length + " nguoi): " + nss.slice(0, 12).map(x => ns[x].ten + " " + ns[x].n).join(" | "));
     }
     res.setHeader("Content-Type", "text/plain; charset=utf-8"); res.setHeader("Cache-Control", "no-store");
     res.status(200).send(rp.join("\n")); return;
