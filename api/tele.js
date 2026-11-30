@@ -1473,9 +1473,10 @@ module.exports = async (req, res) => {
      Dùng cùng luật với bộ đọc trên dashboard để đối chiếu số thật trước khi tin trang PVH17. */
   if (q.tp) {
     const DS = [
-      { ten: "Steam",   f: "tp_steam",   gid: "1811720206" },
-      { ten: "Gopay",   f: "tp_gopay",   gid: "1811720206" },
-      { ten: "Genshin", f: "tp_genshin", gid: "1620592319" }
+      { ten: "Steam",   f: "tp_steam",   gid: "1811720206", dv: "USD" },
+      /* cot tren sheet dat ten "Gia von VND" nhung so ghi la IDR */
+      { ten: "Gopay",   f: "tp_gopay",   gid: "1811720206", dv: "IDR" },
+      { ten: "Genshin", f: "tp_genshin", gid: "1620592319", dv: "USD" }
     ];
     const rp = ["SOI 3 FILE TOPUP LOGIN (PVH17)"];
     for (const d of DS) {
@@ -1492,7 +1493,7 @@ module.exports = async (req, res) => {
       if (iV < 0) iV = tim(/gia\s*von.*vnd/); if (iV < 0) iV = tim(/^gia\s*von/);
       const iW = tim(/phan\s*loai\s*vi/), iM = tim(/ma\s*don/);
       if (iV < 0) { rp.push("\n[" + d.ten + "] KHONG THAY cot tien. Tieu de dong " + hr + ": " + H.filter(x => x).join(" | ")); continue; }
-      const dv = /vnd|vnđ/.test(H[iV]) ? "VND" : "USD";
+      const dv = d.dv || (/vnd|vnđ/.test(H[iV]) ? "VND" : "USD");
       const th = {}, vi = {}; let bo = 0, xau = [];
       for (let r = hr + 1; r < rows.length; r++) {
         const row = rows[r] || [];

@@ -1383,7 +1383,7 @@ const PAGES={
      const donM=m=>S.reduce((a,s)=>a+g(s,m).don,0);
      const qvM =m=>S.reduce((a,s)=>a+g(s,m).qvnd,0);
      const fu=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'-';
-     const fnat=(s,v)=>T[s.k].dv==='VNĐ'?fmtn(v):fu(v);
+     const fnat=(s,v)=>T[s.k].dv==='USD'?fu(v):fmtn(v);   /* IDR và VNĐ là số nguyên, chỉ USD có số lẻ */
      const chg=(cu,moi)=>cu?`<span class="${moi>=cu?'up':'down'}">${moi>=cu?'+':'−'}${pct(Math.abs(moi-cu)/cu)}</span>`:'—';
      const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
      /* tháng liền trước tính theo LỊCH, không phải dòng trên: file có tháng trống thì ô ± ghi "—"
@@ -1393,15 +1393,18 @@ const PAGES={
      const mN=ms[ms.length-1],mP=coT(truoc(mN));   /* tháng mới nhất & tháng liền trước trên lịch */
      const tongDon=S.reduce((a,s)=>a+T[s.k].tong.don,0),tongQv=S.reduce((a,s)=>a+T[s.k].tong.qvnd,0);
      const lonNhat=[...S].sort((a,b)=>T[b.k].tong.qvnd-T[a.k].tong.qvnd)[0];
-     const fxN=fxwRate(mN+'-15');
-     const ghiFx=FXW?('USD quy VNĐ theo <b>tỷ giá CO hàng tuần</b> của đúng tuần phát sinh đơn (bảng tỷ giá HQS) — '+nhanT(mN)+' khoảng '+fmt(fxN)+' đ/USD')
-                    :('⚠ chưa đọc được bảng tỷ giá tuần — USD tạm quy '+fmt(FX15)+' đ');
+     const fxN=fxwRate(mN+'-15'),fxI=fxwRateIdr(mN+'-15');
+     const f3n=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:3}):'-';
+     const coIdr=S.some(s=>T[s.k].dv==='IDR'),coUsd=S.some(s=>T[s.k].dv==='USD');
+     const ghiFx=FXW?('quy VNĐ theo <b>tỷ giá CO hàng tuần</b> của đúng tuần phát sinh đơn (bảng tỷ giá HQS) — '+nhanT(mN)+' khoảng '
+                      +[coUsd?fmt(fxN)+' đ/USD':'',coIdr?f3n(fxI)+' đ/IDR':''].filter(Boolean).join(' · '))
+                    :('⚠ chưa đọc được bảng tỷ giá tuần — tạm quy '+fmt(FX15)+' đ/USD · '+f3n(FXIDR15)+' đ/IDR');
      /* tuỳ chọn cột chồng cho biểu đồ theo tháng */
      const stOpt=fv=>({plugins:{legend:{display:true,position:'top',labels:{boxWidth:10}},
         tooltip:{callbacks:{label:c=>c.dataset.label+': '+fv(c.parsed.y)}}},
         scales:{x:{...noX,stacked:true},y:{...yG,stacked:true,ticks:{callback:fmtAxis}}}});
 
-     let h=`<div class="small" style="margin:0 4px 8px">Nguồn: ${S.map(s=>'<b>'+s.ten+'</b> (cột “'+T[s.k].cot+'”)').join(' · ')}${thieu.length?' &nbsp; <span class="down">⚠ chưa đọc được: '+thieu.map(s=>s.ten).join(', ')+'</span>':''}</div>
+     let h=`<div class="small" style="margin:0 4px 8px">Nguồn: ${S.map(s=>'<b>'+s.ten+'</b> (cột “'+T[s.k].cot+'” · nguyên tệ '+T[s.k].dv+(/vnd|vnđ/i.test(T[s.k].cot)&&T[s.k].dv!=='VNĐ'?' — tên cột trên sheet ghi VNĐ nhưng số là '+T[s.k].dv:'')+')').join(' · ')}${thieu.length?' &nbsp; <span class="down">⚠ chưa đọc được: '+thieu.map(s=>s.ten).join(', ')+'</span>':''}</div>
       <div class="kpis">
         ${kpi("Tổng đơn cả kỳ",fmtn(tongDon),ms.length+" tháng · "+nhanT(ms[0])+" → "+nhanT(mN))}
         ${kpi("Tổng CO ví cả kỳ",fmt(tongQv),"quy VNĐ")}
@@ -1438,7 +1441,7 @@ const PAGES={
            ${S.map(s=>`<td class="n">${fnat(s,T[s.k].tong.tien)}</td>`).join('')}
            ${S.map(s=>`<td class="n">${fmtn(T[s.k].tong.qvnd)}</td>`).join('')}
            <td class="n">${fmtn(tongQv)}</td><td></td></tr>
-         </tbody></table></div><div class="small" style="margin-top:6px">${ghiFx}. Cột nguyên tệ là đúng số trên sheet, chưa quy đổi.</div></div>`;
+         </tbody></table></div><div class="small" style="margin-top:6px">Nguyên tệ ${ghiFx}. Cột nguyên tệ là đúng số trên sheet, chưa quy đổi.</div></div>`;
 
      /* ---------- 3) Lịch update game — tab "Follow Update (Auto)" ---------- */
      const ddmmVN=k=>k.slice(8)+'/'+k.slice(5,7);
@@ -1509,7 +1512,7 @@ const PAGES={
           <select onchange="tp17Vi(this.value)" style="background:#fff;color:#0b3a8f;border:1px solid #c8d8f0">${op}</select></div>
         ${L.length?`<div class="scroll" style="max-height:520px"><table class="tbl"><thead><tr><th>Phân loại ví</th><th>Nguồn</th><th class="n">Số đơn</th><th class="n">CO nguyên tệ</th><th class="n">Quy VNĐ</th><th class="n">% CO</th></tr></thead><tbody>
           ${L.map(r=>`<tr><td><b>${(''+r.vi).replace(/</g,'&lt;')}</b></td><td>${r.ng}</td><td class="n">${fmtn(r.don)}</td>
-             <td class="n">${T[r.k].dv==='VNĐ'?fmtn(r.tien):fu(r.tien)} <span class="small">${T[r.k].dv}</span></td>
+             <td class="n">${fnat({k:r.k},r.tien)} <span class="small">${T[r.k].dv}</span></td>
              <td class="n">${fmtn(r.qvnd)}</td><td class="n">${tq?pct(r.qvnd/tq):'—'}</td></tr>`).join('')}
           <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td></td><td class="n">${fmtn(td)}</td><td class="n">—</td><td class="n">${fmtn(tq)}</td><td class="n">100%</td></tr>
           </tbody></table></div>`:'<div class="note">Tháng này chưa có giao dịch nào.</div>'}
@@ -1998,15 +2001,15 @@ async function updData(){if(UPDD!==undefined&&UPDD&&Date.now()-UPDTS<RAW_TTL)ret
    cột tiền tên "CO ví" (Genshin) · "CO USD" (Steam) · "Giá vốn VNĐ" (Gopay).
    Cột được tìm THEO TÊN TIÊU ĐỀ nên sheet chèn thêm/đổi chỗ cột vẫn đọc đúng. */
 const TP17=[
- {k:'steam',ten:'Steam',f:'tp_steam',gid:'1811720206',mau:'#357D71',
+ {k:'steam',ten:'Steam',f:'tp_steam',gid:'1811720206',mau:'#357D71',dv:'USD',
   base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vS5qz5JikgaL2nCpmln9LkcgSlvwDswXFbIb4y8iLem5NYusVqxJtx1rkz3yy6gpspfW8X2aeI-1hVL/pub"},
- {k:'gopay',ten:'Gopay',f:'tp_gopay',gid:'1811720206',mau:'#D9B25A',
+ {k:'gopay',ten:'Gopay',f:'tp_gopay',gid:'1811720206',mau:'#D9B25A',dv:'IDR',   /* cột trên sheet đặt tên "Giá vốn VNĐ" nhưng số ghi là IDR */
   base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vRomqAFm8lMvTv01E-7k6ClJfzvNIexg_BWU0wKkIqRw4xC3oLXzJFfexXjus30sEdcacqKHOl-8H98/pub"},
- {k:'genshin',ten:'Genshin',f:'tp_genshin',gid:'1620592319',mau:'#B3564F',
+ {k:'genshin',ten:'Genshin',f:'tp_genshin',gid:'1620592319',mau:'#B3564F',dv:'USD',
   base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vQG1EflqxcfdlkW5YfF8GU6dy0I_u0a-ZSqjk6JmLe-HH_CxgbZlNPTYuDxd1sEjg4y2xL91p-PAZU-/pub"}
 ];
 let TPD=null,TPDTS=0;
-function parseTP(rows){
+function parseTP(rows,dvGhim){
  if(!rows||rows.length<6)return null;
  const N=x=>{if(x==null)return'';let s=''+x;try{s=s.normalize('NFC');}catch(e){}return s.replace(/ /g,' ').replace(/\s+/g,' ').trim();};
  const S=x=>N(x).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
@@ -2022,7 +2025,7 @@ function parseTP(rows){
  if(iV<0)iV=tim(/gia\s*von.*vnd/);
  if(iV<0)iV=tim(/^gia\s*von/);
  if(iD<0||iV<0)return null;
- const dv=/vnd|vnđ/.test(H[iV])?'VNĐ':'USD';
+ const dv=dvGhim||(/vnd|vnđ/.test(H[iV])?'VNĐ':'USD');   /* ưu tiên nguyên tệ ghim trong TP17 */
  const iW=tim(/phan\s*loai\s*vi/),iM=tim(/ma\s*don/),iN=tim(/nguoi\s*xu\s*ly/);
  const thang={},vi={},viAll={},tong={don:0,tien:0,qvnd:0};
  let bo=0;
@@ -2035,7 +2038,8 @@ function parseTP(rows){
   const v=num(row[iV]);
   if(iM>-1&&!N(row[iM])&&!v){bo++;continue;} /* dòng trống còn sót lại giữa bảng */
   const mk2=y+'-'+pad2(+m[2]);
-  const q=dv==='VNĐ'?v:v*fxwRate(y+'-'+pad2(+m[2])+'-'+pad2(+m[1]));
+  const dk=y+'-'+pad2(+m[2])+'-'+pad2(+m[1]);
+  const q=dv==='VNĐ'?v:(dv==='IDR'?v*fxwRateIdr(dk):v*fxwRate(dk));
   const w=(iW>-1?N(row[iW]):'')||'(không ghi ví)';
   if(!thang[mk2])thang[mk2]={don:0,tien:0,qvnd:0};
   thang[mk2].don++;thang[mk2].tien+=v;thang[mk2].qvnd+=q;
@@ -2052,8 +2056,8 @@ async function tpData(){if(TPD&&Date.now()-TPDTS<RAW_TTL)return TPD;
  await fxwData();                            /* cần tỷ giá CO trước khi quy USD → VNĐ */
  const out={};
  await Promise.all(TP17.map(async s=>{
-  let o=parseTP(await loadCSV(s.base+"?gid="+s.gid+"&single=true&output=csv"));
-  if(!o){const r2=await loadCSV(apiURL(s.gid)+"&f="+s.f);if(r2)o=parseTP(r2);}
+  let o=parseTP(await loadCSV(s.base+"?gid="+s.gid+"&single=true&output=csv"),s.dv);
+  if(!o){const r2=await loadCSV(apiURL(s.gid)+"&f="+s.f);if(r2)o=parseTP(r2,s.dv);}
   out[s.k]=o||null;}));
  TPDTS=Date.now();TPD=out;return TPD;}
 const NHAPCT_MAU={"Data Giftcard":"#357D71","Supercell":"#E1B083","Razer Gold":"#B3564F","RBX":"#7FBFB2","Galaxylink":"#D9B25A","OG":"#C48D60","Gamota":"#9BBA74","Doduy":"#C2CB81","Robux":"#638A55","ALG":"#8E7CC3","DON":"#B5A3D6"};
