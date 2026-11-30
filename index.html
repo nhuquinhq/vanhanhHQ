@@ -1386,7 +1386,11 @@ const PAGES={
      const fnat=(s,v)=>T[s.k].dv==='VNĐ'?fmtn(v):fu(v);
      const chg=(cu,moi)=>cu?`<span class="${moi>=cu?'up':'down'}">${moi>=cu?'+':'−'}${pct(Math.abs(moi-cu)/cu)}</span>`:'—';
      const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
-     const mN=ms[ms.length-1],mP=ms.length>1?ms[ms.length-2]:null;   /* tháng mới nhất & tháng liền trước */
+     /* tháng liền trước tính theo LỊCH, không phải dòng trên: file có tháng trống thì ô ± ghi "—"
+        chứ không đem so với một tháng cách đó nửa năm */
+     const truoc=m=>{const y=+m.slice(0,4),mo=+m.slice(5);return mo===1?(y-1)+'-12':y+'-'+pad2(mo-1);};
+     const coT=m=>MS[m]?m:null;
+     const mN=ms[ms.length-1],mP=coT(truoc(mN));   /* tháng mới nhất & tháng liền trước trên lịch */
      const tongDon=S.reduce((a,s)=>a+T[s.k].tong.don,0),tongQv=S.reduce((a,s)=>a+T[s.k].tong.qvnd,0);
      const lonNhat=[...S].sort((a,b)=>T[b.k].tong.qvnd-T[a.k].tong.qvnd)[0];
      const fxN=fxwRate(mN+'-15');
@@ -1407,12 +1411,15 @@ const PAGES={
       </div>`;
 
      /* ---------- 1) Số lượng đơn theo tháng ---------- */
-     h+=box('1 · Số lượng đơn theo tháng','Mỗi dòng giao dịch trên sheet tính là 1 đơn · cột ± so với tháng liền trước')
+     /* tháng nào quá ít đơn và nằm tách khỏi dải tháng chính thì nhiều khả năng sheet gõ nhầm NĂM */
+     const nghi=ms.filter(m=>m.slice(0,4)!==mN.slice(0,4)&&donM(m)<=10);
+     if(nghi.length)h+=`<div class="note">⚠ Có ${nghi.map(m=>'<b>'+nhanT(m)+'</b> ('+fmtn(donM(m))+' đơn)').join(', ')} nằm tách hẳn khỏi dải tháng còn lại — gần như chắc chắn ô Date trên sheet gõ nhầm năm. Trang vẫn hiển thị đúng như sheet, sửa lại trên file thì dòng này sẽ biến mất.</div>`;
+     h+=box('1 · Số lượng đơn theo tháng','Mỗi dòng giao dịch trên sheet tính là 1 đơn · cột ± so với tháng liền trước theo lịch (tháng trống thì ghi “—”)')
       +`<div class="grid2">${cc("Số đơn theo tháng (cột chồng theo ví)","tp1")}${cc("Tỉ trọng số đơn theo ví — cả kỳ","tp3")}</div>`
       +`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Tháng</th>
          ${S.map(s=>`<th class="n">${s.ten}</th>`).join('')}<th class="n">Tổng đơn</th><th class="n">± tháng trước</th></tr></thead><tbody>
-         ${ms.map((m,i)=>`<tr><td><b>${nhanT(m)}</b></td>${S.map(s=>`<td class="n">${g(s,m).don?fmtn(g(s,m).don):'—'}</td>`).join('')}
-            <td class="n"><b>${fmtn(donM(m))}</b></td><td class="n">${i?chg(donM(ms[i-1]),donM(m)):'—'}</td></tr>`).join('')}
+         ${ms.map(m=>`<tr><td><b>${nhanT(m)}</b></td>${S.map(s=>`<td class="n">${g(s,m).don?fmtn(g(s,m).don):'—'}</td>`).join('')}
+            <td class="n"><b>${fmtn(donM(m))}</b></td><td class="n">${coT(truoc(m))?chg(donM(truoc(m)),donM(m)):'—'}</td></tr>`).join('')}
          <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td>${S.map(s=>`<td class="n">${fmtn(T[s.k].tong.don)}</td>`).join('')}<td class="n">${fmtn(tongDon)}</td><td></td></tr>
          </tbody></table></div></div>`;
 
@@ -1423,10 +1430,10 @@ const PAGES={
          ${S.map(s=>`<th class="n">${s.ten}<br><span class="small">${T[s.k].dv}</span></th>`).join('')}
          ${S.map(s=>`<th class="n">${s.ten}<br><span class="small">quy VNĐ</span></th>`).join('')}
          <th class="n">Tổng quy VNĐ</th><th class="n">± tháng trước</th></tr></thead><tbody>
-         ${ms.map((m,i)=>`<tr><td><b>${nhanT(m)}</b></td>
+         ${ms.map(m=>`<tr><td><b>${nhanT(m)}</b></td>
             ${S.map(s=>`<td class="n">${g(s,m).tien?fnat(s,g(s,m).tien):'—'}</td>`).join('')}
             ${S.map(s=>`<td class="n">${g(s,m).qvnd?fmtn(g(s,m).qvnd):'—'}</td>`).join('')}
-            <td class="n"><b>${fmtn(qvM(m))}</b></td><td class="n">${i?chg(qvM(ms[i-1]),qvM(m)):'—'}</td></tr>`).join('')}
+            <td class="n"><b>${fmtn(qvM(m))}</b></td><td class="n">${coT(truoc(m))?chg(qvM(truoc(m)),qvM(m)):'—'}</td></tr>`).join('')}
          <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td>
            ${S.map(s=>`<td class="n">${fnat(s,T[s.k].tong.tien)}</td>`).join('')}
            ${S.map(s=>`<td class="n">${fmtn(T[s.k].tong.qvnd)}</td>`).join('')}
