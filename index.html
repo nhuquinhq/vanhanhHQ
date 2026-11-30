@@ -1486,7 +1486,7 @@ const PAGES={
         ${gs.length?`<div class="scroll" style="max-height:520px"><table class="tbl" style="font-size:11px"><thead><tr>
           <th style="min-width:150px;position:sticky;left:0;z-index:3">Game</th>
           ${nk.map(k=>`<th class="n" style="padding:6px 3px;text-align:center">${+k.slice(8)}</th>`).join('')}</tr></thead><tbody>
-          ${gs.map(g=>`<tr><td style="position:sticky;left:0;background:#fff;font-weight:700">${(''+g.ten).replace(/</g,'&lt;')}</td>${nk.map(k=>oL(g,k)).join('')}</tr>`).join('')}
+          ${gs.map((g,i)=>`<tr><td style="position:sticky;left:0;background:${i%2?'#f5f8fd':'#fff'};font-weight:700">${(''+g.ten).replace(/</g,'&lt;')}</td>${nk.map(k=>oL(g,k)).join('')}</tr>`).join('')}
           </tbody></table></div>
           <div class="small" style="margin:14px 4px 6px;font-weight:700">Tóm tắt mốc từng game</div>
           <div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th style="min-width:160px">Game</th><th>Mốc trong tháng</th></tr></thead><tbody>
@@ -1498,7 +1498,66 @@ const PAGES={
      {const td=today(),ymNay=td.y+'-'+pad2(td.mo+1);
       h+=box('3 · Lịch update game','T = ngày Topup Ví · E = ngày chốt số dư · P1/P2 = ngày mở bản mới — bảng theo ngày trong tháng')
        +`<div class="card" id="tp17lich">${lichHTML(ymNay)}</div>`;}
-     /* ---------- 4) Chi tiết theo phân loại ví ---------- */
+     /* ---------- 4) Năng suất xử lý đơn theo nhân sự ---------- */
+     const Sn=S.filter(s=>T[s.k].coTen);            /* file nào có cột NGƯỜI XỬ LÝ */
+     const gomNS=m=>{                               /* gộp 3 file lại theo người, m rỗng = cả kỳ */
+       const o={};
+       Sn.forEach(s=>{const src=m?(T[s.k].nsThang[m]||{}):T[s.k].ns;
+         Object.keys(src).forEach(tk=>{
+           if(!o[tk])o[tk]={ten:src[tk].ten,don:0,qvnd:0,theo:{}};
+           o[tk].don+=src[tk].don;o[tk].qvnd+=src[tk].qvnd;
+           o[tk].theo[s.k]=(o[tk].theo[s.k]||0)+src[tk].don;});});
+       return o;};
+     const nsHTML=m=>{
+       const o=gomNS(m),ks=Object.keys(o).sort((a,b)=>o[b].don-o[a].don);
+       const tDon=ks.reduce((a,k)=>a+o[k].don,0),tQv=ks.reduce((a,k)=>a+o[k].qvnd,0);
+       const mx=ks.length?o[ks[0]].don:0;
+       const op=['<option value=""'+(m?'':' selected')+'>Cả kỳ (tất cả các tháng)</option>']
+         .concat(ms.slice().reverse().map(x=>'<option value="'+x+'"'+(x===m?' selected':'')+'>'+nhanT(x)+'</option>')).join('');
+       const thanh=n=>`<div style="background:#e8f1ff;border-radius:4px;height:9px;width:100%"><div style="background:#2e86e6;height:9px;border-radius:4px;width:${mx?Math.max(2,Math.round(n/mx*100)):0}%"></div></div>`;
+       return `<h3>Năng suất xử lý đơn theo nhân sự — ${m?nhanT(m):'cả kỳ'}</h3>
+        <div class="fg" style="max-width:260px;margin:0 0 10px"><label>Kỳ xem</label>
+          <select onchange="tp17NS(this.value)" style="background:#fff;color:#0b3a8f;border:1px solid #c8d8f0">${op}</select></div>
+        <div class="kpis" style="margin-bottom:12px">
+          ${kpi("Nhân sự xử lý",so0(ks.length),m?nhanT(m):"cả kỳ")}
+          ${kpi("Tổng đơn",so0(tDon),"của các file có ghi tên người xử lý")}
+          ${kpi("Đơn / người",ks.length?fmtn(Math.round(tDon/ks.length)):'0',"trung bình")}
+          ${kpi("Xử lý nhiều nhất",ks.length?o[ks[0]].ten:'—',ks.length?fmtn(o[ks[0]].don)+' đơn · '+pct(o[ks[0]].don/(tDon||1)):'')}
+        </div>
+        ${ks.length?`<div class="scroll" style="max-height:560px"><table class="tbl"><thead><tr><th style="min-width:140px">Nhân sự</th>
+          ${Sn.map(s=>`<th class="n">${s.ten}</th>`).join('')}
+          <th class="n">Tổng đơn</th><th style="min-width:110px">So người cao nhất</th><th class="n">% đơn</th><th class="n">CO quy VNĐ</th><th class="n">CO / đơn</th></tr></thead><tbody>
+          ${ks.map(k=>`<tr><td><b>${(''+o[k].ten).replace(/</g,'&lt;')}</b></td>
+             ${Sn.map(s=>`<td class="n">${o[k].theo[s.k]?fmtn(o[k].theo[s.k]):'—'}</td>`).join('')}
+             <td class="n"><b>${fmtn(o[k].don)}</b></td><td>${thanh(o[k].don)}</td>
+             <td class="n">${tDon?pct(o[k].don/tDon):'—'}</td><td class="n">${fmtn(o[k].qvnd)}</td>
+             <td class="n">${o[k].don?fmtn(o[k].qvnd/o[k].don):'—'}</td></tr>`).join('')}
+          <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td>
+            ${Sn.map(s=>`<td class="n">${fmtn(ks.reduce((a,k)=>a+(o[k].theo[s.k]||0),0))}</td>`).join('')}
+            <td class="n">${fmtn(tDon)}</td><td></td><td class="n">100%</td><td class="n">${fmtn(tQv)}</td>
+            <td class="n">${tDon?fmtn(tQv/tDon):'—'}</td></tr>
+          </tbody></table></div>`:'<div class="note">Kỳ này chưa có đơn nào ghi tên người xử lý.</div>'}
+        <div class="small" style="margin-top:6px">Lấy từ cột “NGƯỜI XỬ LÝ / Người xử lý” của ${Sn.map(s=>s.ten).join(' · ')}. Tên viết hoa/thường hay thừa khoảng trắng vẫn gộp về một người; dòng bỏ trống tên gom vào “(không ghi tên)”. CO / đơn = tiền CO bình quân mỗi đơn, người nào cao là đang gánh đơn giá trị lớn.</div>`;};
+     window.tp17NS=function(v){const el=document.getElementById('tp17ns');if(el)el.innerHTML=nsHTML(v||'');};
+     h+=box('4 · Năng suất xử lý đơn theo nhân sự','Số đơn và tiền CO mỗi người xử lý, gộp cả 3 ví');
+     if(!Sn.length)h+=`<div class="note">Ba file hiện không có cột “NGƯỜI XỬ LÝ” nên chưa thống kê được theo nhân sự.</div>`;
+     else{
+       h+=`<div class="card" id="tp17ns">${nsHTML(mN)}</div>`;
+       /* bảng theo tháng: nhìn ra ai đang lên, ai đang xuống */
+       const oAll=gomNS(''),kAll=Object.keys(oAll).sort((a,b)=>oAll[b].don-oAll[a].don);
+       const dTh=(k,m)=>{let n=0;Sn.forEach(s=>{const x=(T[s.k].nsThang[m]||{})[k];if(x)n+=x.don;});return n;};
+       if(kAll.length)h+=`<div class="card"><h3>Số đơn theo nhân sự × tháng</h3><div class="scroll" style="max-height:520px">
+         <table class="tbl"><thead><tr><th style="min-width:140px;position:sticky;left:0;z-index:3">Nhân sự</th>
+         ${ms.map(m=>`<th class="n">${nhanT(m)}</th>`).join('')}<th class="n">Cả kỳ</th></tr></thead><tbody>
+         ${kAll.map((k,i)=>`<tr><td style="position:sticky;left:0;background:${i%2?'#f5f8fd':'#fff'}"><b>${(''+oAll[k].ten).replace(/</g,'&lt;')}</b></td>
+            ${ms.map(m=>{const n=dTh(k,m);return `<td class="n">${n?fmtn(n):'<span style="color:#b6c2d0">—</span>'}</td>`;}).join('')}
+            <td class="n"><b>${fmtn(oAll[k].don)}</b></td></tr>`).join('')}
+         <tr style="font-weight:bold;background:#eef4ff"><td style="position:sticky;left:0;background:#eef4ff">TỔNG</td>
+           ${ms.map(m=>`<td class="n">${fmtn(kAll.reduce((a,k)=>a+dTh(k,m),0))}</td>`).join('')}
+           <td class="n">${fmtn(kAll.reduce((a,k)=>a+oAll[k].don,0))}</td></tr>
+         </tbody></table></div></div>`;
+     }
+     /* ---------- 5) Chi tiết theo phân loại ví ---------- */
      const viHTML=m=>{
        const L=[];
        S.forEach(s=>{const src=m?(T[s.k].vi[m]||{}):T[s.k].viAll;
@@ -1518,7 +1577,7 @@ const PAGES={
           </tbody></table></div>`:'<div class="note">Tháng này chưa có giao dịch nào.</div>'}
         <div class="small" style="margin-top:6px">Cột “Phân loại ví” lấy nguyên trạng trên sheet (St1_Sonluu_USD, Paypal 2 - Dung…). Dòng không ghi ví được gom vào “(không ghi ví)”.</div>`;};
      window.tp17Vi=function(v){const el=document.getElementById('tp17vi');if(el)el.innerHTML=viHTML(v||'');};
-     h+=box('4 · Chi tiết theo phân loại ví','Xem từng ví cụ thể đang gánh bao nhiêu đơn và bao nhiêu tiền CO')
+     h+=box('5 · Chi tiết theo phân loại ví','Xem từng ví cụ thể đang gánh bao nhiêu đơn và bao nhiêu tiền CO')
       +`<div class="card" id="tp17vi">${viHTML(mN)}</div>`;
 
      host.innerHTML=h;
@@ -2027,7 +2086,7 @@ function parseTP(rows,dvGhim){
  if(iD<0||iV<0)return null;
  const dv=dvGhim||(/vnd|vnđ/.test(H[iV])?'VNĐ':'USD');   /* ưu tiên nguyên tệ ghim trong TP17 */
  const iW=tim(/phan\s*loai\s*vi/),iM=tim(/ma\s*don/),iN=tim(/nguoi\s*xu\s*ly/);
- const thang={},vi={},viAll={},tong={don:0,tien:0,qvnd:0};
+ const thang={},vi={},viAll={},ns={},nsThang={},tong={don:0,tien:0,qvnd:0};
  let bo=0;
  for(let r=hr+1;r<rows.length;r++){
   const row=rows[r]||[];
@@ -2048,10 +2107,19 @@ function parseTP(rows,dvGhim){
   vi[mk2][w].don++;vi[mk2][w].tien+=v;vi[mk2][w].qvnd+=q;
   if(!viAll[w])viAll[w]={don:0,tien:0,qvnd:0};
   viAll[w].don++;viAll[w].tien+=v;viAll[w].qvnd+=q;
+  /* năng suất theo nhân sự: gộp tên bỏ dấu/khoảng trắng để "ManhTND" và "manh tnd" về một người */
+  const ten=(iN>-1?N(row[iN]):'')||'(không ghi tên)';
+  const tk=S(ten).replace(/[^a-z0-9]/g,'')||'khongghiten';
+  if(!ns[tk])ns[tk]={ten:ten,don:0,tien:0,qvnd:0};
+  ns[tk].don++;ns[tk].tien+=v;ns[tk].qvnd+=q;
+  if(!nsThang[mk2])nsThang[mk2]={};
+  if(!nsThang[mk2][tk])nsThang[mk2][tk]={ten:ten,don:0,qvnd:0};
+  nsThang[mk2][tk].don++;nsThang[mk2][tk].qvnd+=q;
   tong.don++;tong.tien+=v;tong.qvnd+=q;
  }
  if(!tong.don)return null;
- return{dv:dv,cot:N((rows[hr]||[])[iV]),thang:thang,vi:vi,viAll:viAll,tong:tong,bo:bo,hr:hr};}
+ return{dv:dv,cot:N((rows[hr]||[])[iV]),thang:thang,vi:vi,viAll:viAll,ns:ns,nsThang:nsThang,
+        coTen:iN>-1,tong:tong,bo:bo,hr:hr};}
 async function tpData(){if(TPD&&Date.now()-TPDTS<RAW_TTL)return TPD;
  await fxwData();                            /* cần tỷ giá CO trước khi quy USD → VNĐ */
  const out={};
