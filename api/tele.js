@@ -1478,8 +1478,11 @@ module.exports = async (req, res) => {
       { ten: "Gopay",   f: "tp_gopay",   gid: "1811720206", dv: "IDR" },
       { ten: "Genshin", f: "tp_genshin", gid: "1620592319", dv: "USD" }
     ];
-    const rp = ["SOI 3 FILE TOPUP LOGIN (PVH17)"];
-    for (const d of DS) {
+    /* ?tp=1 doc ca 3 file thi de qua gio cho ham chay — them ?tp=gopay de soi tung file */
+    const loc = String(q.tp).toLowerCase();
+    const DSx = DS.filter(d => loc === "1" || loc === "" || d.ten.toLowerCase() === loc);
+    const rp = ["SOI FILE TOPUP LOGIN (PVH17): " + DSx.map(d => d.ten).join(", ")];
+    for (const d of DSx) {
       const rows = await readTab(d.gid, FILES_ALL[d.f]);
       if (!rows) { rp.push("\n[" + d.ten + "] KHONG DOC DUOC (gid " + d.gid + ")"); continue; }
       let hr = -1;
