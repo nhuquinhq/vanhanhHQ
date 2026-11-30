@@ -334,10 +334,10 @@ const SUPER_ADMIN="quynhhtn@hqplay.vn";
 const ROLE_LABEL={admin:"Admin (toàn quyền)",leader:"Leader (vận hành)",nhanvien:"Nhân viên"};
 const ROLE_PAGES={
  admin:"all",
- leader:["TQ","PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13","PVH15","PVH16"],
+ leader:["TQ","PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13","PVH15","PVH16","PVH17"],
  nhanvien:["PVH10"]
 };
-const ALL_PAGES=["TQ","PVH1","PVH2","PVH3","PVH4","PVH5","PVH6","PVH7","PVH8","PVH9","PVH10","PVH11","PVH12","PVH13","PVH14","PVH15","PVH16","SRC"];
+const ALL_PAGES=["TQ","PVH1","PVH2","PVH3","PVH4","PVH5","PVH6","PVH7","PVH8","PVH9","PVH10","PVH11","PVH12","PVH13","PVH14","PVH15","PVH16","PVH17","SRC"];
 function pageName(id){if(id==='TQ')return 'Tổng quan';if(id==='SRC')return 'Nguồn & Cấu hình';return PAGES[id]?PAGES[id].title.replace(/^PVH\d+\s*·\s*/,'PVH'+id.slice(3)+' · '):id;}
 let MY_EMAIL=null,MY_ROLE=null,MY_PAGES=[];
 /* ô nhập "báo cáo được xem": "all"/"tất cả" · danh sách mã "TQ,PVH1,PVH10" · trống = null (theo vai trò) */
@@ -619,6 +619,12 @@ function prevScope(fn){const n=rangeDays().length;const cf=FROM,ct=TO;
 
 /* ===== BỘ LỌC (mọi trang) ===== */
 function renderFilters(){const f=document.getElementById('filters');if(curr==="SRC"){f.innerHTML='';return;}
+ if(curr==="PVH17"){ /* báo cáo Topup login: luôn xem cả kỳ theo tháng, không cần chọn ngày */
+  f.innerHTML=`
+  <button class="btn" style="background:linear-gradient(90deg,#7c3aed,#2e86e6)" onclick="askOpen()">💬 Hỏi đáp</button>
+  <button class="btn" onclick="xuatSlide(this)">📤 Xuất slide</button>
+  <button class="btn" onclick="applyFilter()">↻ Làm mới</button>`;
+  return;}
  if(curr==="PVH16"){ /* trang báo cáo tháng: chỉ chọn tháng */
   bcInit('thang');
   f.innerHTML=`
@@ -687,7 +693,7 @@ function applyFilter(){document.getElementById('upd').textContent="Cập nhật 
 function render(){destroy();const host=document.getElementById('content');const R=PAGES[curr];
  if(RAWLOADED.robux===undefined)ensureDaily();
  document.getElementById('rtitle').innerHTML=R.title;
- document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">Phạm vi: ${scopeLabel()}</span> &nbsp; ${R.meta}`;
+ document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">${curr==="PVH17"?'Phạm vi: CẢ KỲ (gom theo tháng)':'Phạm vi: '+scopeLabel()}</span> &nbsp; ${R.meta}`;
  R.render(host);}
 
 /* ===== BÁO CÁO DẠNG "KHỐI THEO SPDV, MỖI DÒNG MỘT TÊN" — dùng chung PVH1 (NCC) & PVH3 (Nhân viên) ===== */
@@ -1363,6 +1369,100 @@ const PAGES={
  }},
  PVH15:{title:"PVH15 · Báo cáo tuần",meta:"Chọn tuần → so sánh với TUẦN LIỀN TRƯỚC và CÙNG KỲ THÁNG TRƯỚC (7 ngày cùng vị trí, lùi 1 tháng)",render(host){bcKy(host,'tuan');}},
  PVH16:{title:"PVH16 · Báo cáo tháng",meta:"Chọn tháng → so sánh với THÁNG LIỀN TRƯỚC và HAI THÁNG TRƯỚC · tháng đang chạy chỉ tính tới hôm nay",render(host){bcKy(host,'thang');}},
+ PVH17:{title:"PVH17 · Báo cáo Topup login",meta:"Số lượng đơn và số tiền CO ví theo THÁNG — 3 ví: Steam · Gopay · Genshin · cả kỳ, không phụ thuộc bộ lọc ngày",render(host){
+   host.innerHTML=spinner("Đang đọc 3 file Topup login: Steam · Gopay · Genshin…");
+   Promise.all([fxwData(),tpData()]).then(([,T])=>{
+     if(curr!=="PVH17")return;
+     const S=TP17.filter(s=>T&&T[s.k]),thieu=TP17.filter(s=>!(T&&T[s.k]));
+     if(!S.length){host.innerHTML=`<div class="note">⚠ Chưa đọc được file Topup login nào. Kiểm tra lại 3 file đã <b>File → Share → Publish to web</b> đúng tab chưa (Steam gid 1811720206 · Gopay gid 1811720206 · Genshin gid 1620592319).</div>`;return;}
+     const MS={};S.forEach(s=>Object.keys(T[s.k].thang).forEach(m=>MS[m]=1));
+     const ms=Object.keys(MS).sort();
+     if(!ms.length){host.innerHTML=`<div class="note">⚠ Đọc được file nhưng chưa thấy dòng giao dịch nào có ngày hợp lệ.</div>`;return;}
+     const nhanT=m=>'T'+m.slice(5)+'/'+m.slice(0,4);
+     const g=(s,m)=>T[s.k].thang[m]||{don:0,tien:0,qvnd:0};
+     const donM=m=>S.reduce((a,s)=>a+g(s,m).don,0);
+     const qvM =m=>S.reduce((a,s)=>a+g(s,m).qvnd,0);
+     const fu=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'-';
+     const fnat=(s,v)=>T[s.k].dv==='VNĐ'?fmtn(v):fu(v);
+     const chg=(cu,moi)=>cu?`<span class="${moi>=cu?'up':'down'}">${moi>=cu?'+':'−'}${pct(Math.abs(moi-cu)/cu)}</span>`:'—';
+     const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
+     const mN=ms[ms.length-1],mP=ms.length>1?ms[ms.length-2]:null;   /* tháng mới nhất & tháng liền trước */
+     const tongDon=S.reduce((a,s)=>a+T[s.k].tong.don,0),tongQv=S.reduce((a,s)=>a+T[s.k].tong.qvnd,0);
+     const lonNhat=[...S].sort((a,b)=>T[b.k].tong.qvnd-T[a.k].tong.qvnd)[0];
+     const fxN=fxwRate(mN+'-15');
+     const ghiFx=FXW?('USD quy VNĐ theo <b>tỷ giá CO hàng tuần</b> của đúng tuần phát sinh đơn (bảng tỷ giá HQS) — '+nhanT(mN)+' khoảng '+fmt(fxN)+' đ/USD')
+                    :('⚠ chưa đọc được bảng tỷ giá tuần — USD tạm quy '+fmt(FX15)+' đ');
+     /* tuỳ chọn cột chồng cho biểu đồ theo tháng */
+     const stOpt=fv=>({plugins:{legend:{display:true,position:'top',labels:{boxWidth:10}},
+        tooltip:{callbacks:{label:c=>c.dataset.label+': '+fv(c.parsed.y)}}},
+        scales:{x:{...noX,stacked:true},y:{...yG,stacked:true,ticks:{callback:fmtAxis}}}});
+
+     let h=`<div class="small" style="margin:0 4px 8px">Nguồn: ${S.map(s=>'<b>'+s.ten+'</b> (cột “'+T[s.k].cot+'”)').join(' · ')}${thieu.length?' &nbsp; <span class="down">⚠ chưa đọc được: '+thieu.map(s=>s.ten).join(', ')+'</span>':''}</div>
+      <div class="kpis">
+        ${kpi("Tổng đơn cả kỳ",fmtn(tongDon),ms.length+" tháng · "+nhanT(ms[0])+" → "+nhanT(mN))}
+        ${kpi("Tổng CO ví cả kỳ",fmt(tongQv),"quy VNĐ")}
+        ${kpi("Đơn "+nhanT(mN),fmtn(donM(mN)),mP?("so "+nhanT(mP)+": "+chg(donM(mP),donM(mN))):"chưa có tháng trước")}
+        ${kpi("CO ví "+nhanT(mN),fmt(qvM(mN)),mP?("so "+nhanT(mP)+": "+chg(qvM(mP),qvM(mN))):"chưa có tháng trước")}
+        ${kpi("Ví lớn nhất",lonNhat?lonNhat.ten:'—',lonNhat?fmt(T[lonNhat.k].tong.qvnd)+' đ · '+pct(T[lonNhat.k].tong.qvnd/(tongQv||1)):'')}
+      </div>`;
+
+     /* ---------- 1) Số lượng đơn theo tháng ---------- */
+     h+=box('1 · Số lượng đơn theo tháng','Mỗi dòng giao dịch trên sheet tính là 1 đơn · cột ± so với tháng liền trước')
+      +`<div class="grid2">${cc("Số đơn theo tháng (cột chồng theo ví)","tp1")}${cc("Tỉ trọng số đơn theo ví — cả kỳ","tp3")}</div>`
+      +`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Tháng</th>
+         ${S.map(s=>`<th class="n">${s.ten}</th>`).join('')}<th class="n">Tổng đơn</th><th class="n">± tháng trước</th></tr></thead><tbody>
+         ${ms.map((m,i)=>`<tr><td><b>${nhanT(m)}</b></td>${S.map(s=>`<td class="n">${g(s,m).don?fmtn(g(s,m).don):'—'}</td>`).join('')}
+            <td class="n"><b>${fmtn(donM(m))}</b></td><td class="n">${i?chg(donM(ms[i-1]),donM(m)):'—'}</td></tr>`).join('')}
+         <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td>${S.map(s=>`<td class="n">${fmtn(T[s.k].tong.don)}</td>`).join('')}<td class="n">${fmtn(tongDon)}</td><td></td></tr>
+         </tbody></table></div></div>`;
+
+     /* ---------- 2) Số tiền CO ví theo tháng ---------- */
+     h+=box('2 · Số tiền CO ví theo tháng','Mỗi ví giữ nguyên tệ của sheet ('+S.map(s=>s.ten+': '+T[s.k].dv).join(' · ')+') · cột cuối quy hết về VNĐ để cộng chung — '+ghiFx)
+      +`<div class="grid2">${cc("CO ví theo tháng — quy VNĐ (cột chồng theo ví)","tp2")}${cc("Tỉ trọng CO ví theo ví — cả kỳ (quy VNĐ)","tp4")}</div>`
+      +`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Tháng</th>
+         ${S.map(s=>`<th class="n">${s.ten}<br><span class="small">${T[s.k].dv}</span></th>`).join('')}
+         ${S.map(s=>`<th class="n">${s.ten}<br><span class="small">quy VNĐ</span></th>`).join('')}
+         <th class="n">Tổng quy VNĐ</th><th class="n">± tháng trước</th></tr></thead><tbody>
+         ${ms.map((m,i)=>`<tr><td><b>${nhanT(m)}</b></td>
+            ${S.map(s=>`<td class="n">${g(s,m).tien?fnat(s,g(s,m).tien):'—'}</td>`).join('')}
+            ${S.map(s=>`<td class="n">${g(s,m).qvnd?fmtn(g(s,m).qvnd):'—'}</td>`).join('')}
+            <td class="n"><b>${fmtn(qvM(m))}</b></td><td class="n">${i?chg(qvM(ms[i-1]),qvM(m)):'—'}</td></tr>`).join('')}
+         <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td>
+           ${S.map(s=>`<td class="n">${fnat(s,T[s.k].tong.tien)}</td>`).join('')}
+           ${S.map(s=>`<td class="n">${fmtn(T[s.k].tong.qvnd)}</td>`).join('')}
+           <td class="n">${fmtn(tongQv)}</td><td></td></tr>
+         </tbody></table></div><div class="small" style="margin-top:6px">${ghiFx}. Cột nguyên tệ là đúng số trên sheet, chưa quy đổi.</div></div>`;
+
+     /* ---------- 3) Chi tiết theo phân loại ví ---------- */
+     const viHTML=m=>{
+       const L=[];
+       S.forEach(s=>{const src=m?(T[s.k].vi[m]||{}):T[s.k].viAll;
+         Object.keys(src).forEach(w=>L.push({vi:w,ng:s.ten,k:s.k,don:src[w].don,tien:src[w].tien,qvnd:src[w].qvnd}));});
+       L.sort((a,b)=>b.qvnd-a.qvnd);
+       const tq=L.reduce((a,r)=>a+r.qvnd,0),td=L.reduce((a,r)=>a+r.don,0),tt=L.reduce((a,r)=>a+r.tien,0);
+       const op=['<option value=""'+(m?'':' selected')+'>Cả kỳ (tất cả các tháng)</option>']
+         .concat(ms.slice().reverse().map(x=>'<option value="'+x+'"'+(x===m?' selected':'')+'>'+nhanT(x)+'</option>')).join('');
+       return `<h3>Chi tiết theo phân loại ví — ${m?nhanT(m):'cả kỳ'}</h3>
+        <div class="fg" style="max-width:260px;margin:0 0 10px"><label>Kỳ xem</label>
+          <select onchange="tp17Vi(this.value)" style="background:#fff;color:#0b3a8f;border:1px solid #c8d8f0">${op}</select></div>
+        ${L.length?`<div class="scroll" style="max-height:520px"><table class="tbl"><thead><tr><th>Phân loại ví</th><th>Nguồn</th><th class="n">Số đơn</th><th class="n">CO nguyên tệ</th><th class="n">Quy VNĐ</th><th class="n">% CO</th></tr></thead><tbody>
+          ${L.map(r=>`<tr><td><b>${(''+r.vi).replace(/</g,'&lt;')}</b></td><td>${r.ng}</td><td class="n">${fmtn(r.don)}</td>
+             <td class="n">${T[r.k].dv==='VNĐ'?fmtn(r.tien):fu(r.tien)} <span class="small">${T[r.k].dv}</span></td>
+             <td class="n">${fmtn(r.qvnd)}</td><td class="n">${tq?pct(r.qvnd/tq):'—'}</td></tr>`).join('')}
+          <tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td></td><td class="n">${fmtn(td)}</td><td class="n">—</td><td class="n">${fmtn(tq)}</td><td class="n">100%</td></tr>
+          </tbody></table></div>`:'<div class="note">Tháng này chưa có giao dịch nào.</div>'}
+        <div class="small" style="margin-top:6px">Cột “Phân loại ví” lấy nguyên trạng trên sheet (St1_Sonluu_USD, Paypal 2 - Dung…). Dòng không ghi ví được gom vào “(không ghi ví)”.</div>`;};
+     window.tp17Vi=function(v){const el=document.getElementById('tp17vi');if(el)el.innerHTML=viHTML(v||'');};
+     h+=box('3 · Chi tiết theo phân loại ví','Xem từng ví cụ thể đang gánh bao nhiêu đơn và bao nhiêu tiền CO')
+      +`<div class="card" id="tp17vi">${viHTML(mN)}</div>`;
+
+     host.innerHTML=h;
+     mk("tp1",{type:'bar',data:{labels:ms.map(nhanT),datasets:S.map(s=>({label:s.ten,data:ms.map(m=>g(s,m).don),backgroundColor:s.mau}))},options:stOpt(fmtn)});
+     mk("tp2",{type:'bar',data:{labels:ms.map(nhanT),datasets:S.map(s=>({label:s.ten,data:ms.map(m=>g(s,m).qvnd),backgroundColor:s.mau}))},options:stOpt(fmt)});
+     mk("tp3",donut(S.map(s=>s.ten),S.map(s=>T[s.k].tong.don),S.map(s=>s.mau)));
+     mk("tp4",donut(S.map(s=>s.ten),S.map(s=>T[s.k].tong.qvnd),S.map(s=>s.mau)));
+   });
+ }},
  PVH4:{title:"PVH4 · Biến động giá vốn theo tháng — Robux · Razer Gold",meta:"GV ĐV = Σ Thành tiền ÷ Σ SL (bình quân GIA QUYỀN, loại dòng tiền = 0) · Razer: Rate = giá vốn (USD/RG) · cả kỳ, không phụ thuộc bộ lọc ngày",render(host){
    host.innerHTML=spinner("Đang đọc Data Robux · Data Razergold và tính giá vốn gia quyền…");
    Promise.all([costMonths('robux'),costMonths('razer')]).then(([MR,MZ])=>{
@@ -1795,6 +1895,69 @@ function fxwRate(k){if(!FXW)return FX15;if(FXW.map[k])return FXW.map[k];
 function fxwRateIdr(k){if(!FXW||!FXW.idr)return FXIDR15;if(FXW.idr[k])return FXW.idr[k];
  let best=0;for(const x of FXW.idrKeys){if(x<=k)best=FXW.idr[x];else break;}
  return best||FXW.idr[FXW.idrKeys[0]]||FXIDR15;}
+/* ===== PVH17 · TOPUP LOGIN — 3 file ví: Steam · Gopay · Genshin =====
+   Mỗi file có một tab "Tổng hợp Giao dịch": hàng tiêu đề nằm khoảng dòng 5, cột ngày tên "Date",
+   cột tiền tên "CO ví" (Genshin) · "CO USD" (Steam) · "Giá vốn VNĐ" (Gopay).
+   Cột được tìm THEO TÊN TIÊU ĐỀ nên sheet chèn thêm/đổi chỗ cột vẫn đọc đúng. */
+const TP17=[
+ {k:'steam',ten:'Steam',f:'tp_steam',gid:'1811720206',mau:'#357D71',
+  base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vS5qz5JikgaL2nCpmln9LkcgSlvwDswXFbIb4y8iLem5NYusVqxJtx1rkz3yy6gpspfW8X2aeI-1hVL/pub"},
+ {k:'gopay',ten:'Gopay',f:'tp_gopay',gid:'1811720206',mau:'#D9B25A',
+  base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vRomqAFm8lMvTv01E-7k6ClJfzvNIexg_BWU0wKkIqRw4xC3oLXzJFfexXjus30sEdcacqKHOl-8H98/pub"},
+ {k:'genshin',ten:'Genshin',f:'tp_genshin',gid:'1620592319',mau:'#B3564F',
+  base:"https://docs.google.com/spreadsheets/d/e/2PACX-1vQG1EflqxcfdlkW5YfF8GU6dy0I_u0a-ZSqjk6JmLe-HH_CxgbZlNPTYuDxd1sEjg4y2xL91p-PAZU-/pub"}
+];
+let TPD=null,TPDTS=0;
+function parseTP(rows){
+ if(!rows||rows.length<6)return null;
+ const N=x=>{if(x==null)return'';let s=''+x;try{s=s.normalize('NFC');}catch(e){}return s.replace(/ /g,' ').replace(/\s+/g,' ').trim();};
+ const S=x=>N(x).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+ let hr=-1;                                  /* hàng tiêu đề = hàng đầu tiên có ô "Date" */
+ for(let r=0;r<Math.min(rows.length,15)&&hr<0;r++)
+  if((rows[r]||[]).some(v=>/^(date|ngay)$/.test(S(v))))hr=r;
+ if(hr<0)return null;
+ const H=(rows[hr]||[]).map(v=>S(v));
+ const tim=re=>{for(let c=0;c<H.length;c++)if(re.test(H[c]))return c;return -1;};
+ const iD=tim(/^(date|ngay)$/);
+ let iV=tim(/^co\s*vi$/);                    /* ưu tiên đúng cột Sếp yêu cầu: "CO ví" */
+ if(iV<0)iV=tim(/^co\s*usd$/);
+ if(iV<0)iV=tim(/gia\s*von.*vnd/);
+ if(iV<0)iV=tim(/^gia\s*von/);
+ if(iD<0||iV<0)return null;
+ const dv=/vnd|vnđ/.test(H[iV])?'VNĐ':'USD';
+ const iW=tim(/phan\s*loai\s*vi/),iM=tim(/ma\s*don/),iN=tim(/nguoi\s*xu\s*ly/);
+ const thang={},vi={},viAll={},tong={don:0,tien:0,qvnd:0};
+ let bo=0;
+ for(let r=hr+1;r<rows.length;r++){
+  const row=rows[r]||[];
+  const m=N(row[iD]).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if(!m){bo++;continue;}
+  let y=+m[3];if(y<100)y+=2000;
+  if(y<2020){bo++;continue;}                 /* dòng tổng/rác kiểu 31/12/1899 */
+  const v=num(row[iV]);
+  if(iM>-1&&!N(row[iM])&&!v){bo++;continue;} /* dòng trống còn sót lại giữa bảng */
+  const mk2=y+'-'+pad2(+m[2]);
+  const q=dv==='VNĐ'?v:v*fxwRate(y+'-'+pad2(+m[2])+'-'+pad2(+m[1]));
+  const w=(iW>-1?N(row[iW]):'')||'(không ghi ví)';
+  if(!thang[mk2])thang[mk2]={don:0,tien:0,qvnd:0};
+  thang[mk2].don++;thang[mk2].tien+=v;thang[mk2].qvnd+=q;
+  if(!vi[mk2])vi[mk2]={};
+  if(!vi[mk2][w])vi[mk2][w]={don:0,tien:0,qvnd:0};
+  vi[mk2][w].don++;vi[mk2][w].tien+=v;vi[mk2][w].qvnd+=q;
+  if(!viAll[w])viAll[w]={don:0,tien:0,qvnd:0};
+  viAll[w].don++;viAll[w].tien+=v;viAll[w].qvnd+=q;
+  tong.don++;tong.tien+=v;tong.qvnd+=q;
+ }
+ if(!tong.don)return null;
+ return{dv:dv,cot:N((rows[hr]||[])[iV]),thang:thang,vi:vi,viAll:viAll,tong:tong,bo:bo,hr:hr};}
+async function tpData(){if(TPD&&Date.now()-TPDTS<RAW_TTL)return TPD;
+ await fxwData();                            /* cần tỷ giá CO trước khi quy USD → VNĐ */
+ const out={};
+ await Promise.all(TP17.map(async s=>{
+  let o=parseTP(await loadCSV(s.base+"?gid="+s.gid+"&single=true&output=csv"));
+  if(!o){const r2=await loadCSV(apiURL(s.gid)+"&f="+s.f);if(r2)o=parseTP(r2);}
+  out[s.k]=o||null;}));
+ TPDTS=Date.now();TPD=out;return TPD;}
 const NHAPCT_MAU={"Data Giftcard":"#357D71","Supercell":"#E1B083","Razer Gold":"#B3564F","RBX":"#7FBFB2","Galaxylink":"#D9B25A","OG":"#C48D60","Gamota":"#9BBA74","Doduy":"#C2CB81","Robux":"#638A55","ALG":"#8E7CC3","DON":"#B5A3D6"};
 let NHAPCT,NHAPCTPREV=null,NHAPCTTS=0;
 function parseNhapCT(rows){
@@ -2871,7 +3034,7 @@ async function xuatSlideRun(){
   slideClose();
  }catch(e){alert('Không xuất được slide: '+(e&&e.message?e.message:e));}
  finally{if(btn){btn.disabled=false;btn.textContent=old||'⚡ Tạo slide';}}}
-const TIERS=[[1,"Tầng 1 · Điều hành (CEO · Tháng)",["PVH1","PVH2","PVH8","PVH14"]],[2,"Tầng 2 · Kiểm soát (Leader · Tuần)",["PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13"]],[3,"Tầng 3 · Báo cáo tuần & tháng",["PVH15","PVH16"]]];
+const TIERS=[[1,"Tầng 1 · Điều hành (CEO · Tháng)",["PVH1","PVH2","PVH8","PVH14"]],[2,"Tầng 2 · Kiểm soát (Leader · Tuần)",["PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13"]],[3,"Tầng 3 · Báo cáo tuần · tháng · Topup",["PVH15","PVH16","PVH17"]]];
 function buildNav(){let h='';TIERS.forEach(([t,label,ids])=>{const vis=ids.filter(canSee);if(!vis.length)return;h+=`<div class="tier">${label}</div>`;
  vis.forEach(k=>{h+=`<div class="nav" data-id="${k}" onclick="go('${k}')"><span class="code">${k}</span><span class="dot" style="color:#2e86e6;background:#2e86e6"></span><span>${PAGES[k].title.split('· ')[1]}</span></div>`;});});
  document.getElementById('nav').innerHTML=h;
@@ -2958,7 +3121,8 @@ function renderSRC(){const host=document.getElementById('content');
   ['FILE TỒN KHO HQGROUP (PVH6 · tồn kho chi tiết)',[['Tổng tồn HQ',KHO_GID,'kho']]],
   ['FILE GIFT CARD (PVH13)',[['GiftCards raw — live từ T8',GC13_GID,'gc13']]],
   ['FILE GALAXYLINK (PVH13)',[['GalaxyLink Orders (file mới)','511652200','glx'],['Galaxy Link data (file cũ)','1473618411','glx']]],
-  ['FILE NĂNG SUẤT XỬ LÝ ĐƠN THỦ CÔNG (PVH10)',[['Tổng đơn thủ công','1496740945','sla'],['SLA Gamepass theo năm','1982526665','sla'],['SLA Gamepass theo ngày/tháng','511745866','sla'],['Đơn Pokémon','287243650','sla']]]];
+  ['FILE NĂNG SUẤT XỬ LÝ ĐƠN THỦ CÔNG (PVH10)',[['Tổng đơn thủ công','1496740945','sla'],['SLA Gamepass theo năm','1982526665','sla'],['SLA Gamepass theo ngày/tháng','511745866','sla'],['Đơn Pokémon','287243650','sla']]],
+  ['FILE TOPUP LOGIN (PVH17)',TP17.map(x=>['Tổng hợp Giao dịch — '+x.ten,x.gid,'tp:'+x.k])]];
  const nTests=groups.reduce((a,g)=>a+g[1].length,0);
  host.innerHTML=
   `<div class="kpis">
@@ -2986,11 +3150,21 @@ function renderSRC(){const host=document.getElementById('content');
  const finish=()=>{const kt=document.getElementById('k_tabs');if(kt)kt.innerHTML=okCnt===nTests?`${okCnt}/${nTests} ✓`:`${okCnt}/${nTests}`;
   const ds=document.getElementById('diagsum');if(ds){ds.textContent=done<nTests?`đang kiểm tra… ${done}/${nTests}`:(okCnt===nTests?`✓ toàn bộ ${nTests} tab đọc được`:`${okCnt}/${nTests} tab đọc được — kiểm tra dòng đỏ`);ds.style.color=done<nTests?'':(okCnt===nTests?'#0f7a4d':'#b91c1c');}};
  finish();
+ /* đường đọc trực tiếp Google / đường dự phòng qua /api/csv của từng loại file */
+ const tpOf=f=>TP17.filter(x=>x.k===(''+f).slice(3))[0];
+ const srcDU=(f,gid)=>{if(f==='ton')return tonDirectURL();if(f==='sla')return slaURL(gid);if(f==='kho')return khoDirectURL();
+  if(f==='gc13')return gc13DirectURL();if(f==='glx')return glxDirectURL(gid);
+  if(f&&f.slice(0,3)==='tp:'){const x=tpOf(f);return x?x.base+"?gid="+x.gid+"&single=true&output=csv":directURL(gid);}
+  return directURL(gid);};
+ const srcAU=(f,gid)=>{if(f==='ton')return tonApiURL();if(f==='sla')return slaApiURL(gid);if(f==='kho')return khoApiURL();
+  if(f==='gc13')return gc13ApiURL();if(f==='glx')return glxApiURL(gid);
+  if(f&&f.slice(0,3)==='tp:'){const x=tpOf(f);return x?apiURL(x.gid)+"&f="+x.f:apiURL(gid);}
+  return apiURL(gid);};
  groups.forEach(([gname,tests])=>{
   const gr=document.createElement('tr');gr.className='grp';gr.innerHTML=`<td colspan="6">${gname}</td>`;tb.appendChild(gr);
   tests.forEach(([nm,gid,f])=>{const tr=document.createElement('tr');
    tr.innerHTML=`<td><span class="stdot" style="background:#94a3b8"></span></td><td><b>${nm}</b></td><td class="gidm">${f==='ton'?'file riêng':gid}</td><td>…</td><td class="n">…</td><td class="small">đang gọi…</td>`;tb.appendChild(tr);
-   (async()=>{const du=f==='ton'?tonDirectURL():(f==='sla'?slaURL(gid):(f==='kho'?khoDirectURL():(f==='gc13'?gc13DirectURL():(f==='glx'?glxDirectURL(gid):directURL(gid))))),au=f==='ton'?tonApiURL():(f==='sla'?slaApiURL(gid):(f==='kho'?khoApiURL():(f==='gc13'?gc13ApiURL():(f==='glx'?glxApiURL(gid):apiURL(gid)))));
+   (async()=>{const du=srcDU(f,gid),au=srcAU(f,gid);
      const d=await probe(du);let use=d,via='direct';
      if(!d.ok){const a=await probe(au);if(a.ok){use=a;via='api';}else{via='fail';use=a.head?a:d;}}
      tr.children[0].innerHTML=`<span class="stdot ${via==='direct'?'ok':(via==='api'?'warn':'bad')}"></span>`;

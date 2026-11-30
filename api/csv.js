@@ -11,7 +11,11 @@ module.exports = async (req, res) => {
     glx: "2PACX-1vT0ni4Ntgb0PgMYKwJGdrcYrA4P7t7Be0jem5w7n58dksNt3DrlzBDqSobmyRn9Bi0dFWDknEE9i2uJ",
     glx2: "2PACX-1vQq0flVcmBo_tCnguArmDmbqpTSPMoiAJUM7nRP1-R2LMECKMm6ofwiQC89Y9HXtJguwq600o7oDMie",
     /* HQS - BẢNG TỶ GIÁ HÀNG TUẦN: hàng "USDT/VND · CO Rate" dùng để quy giá nhập hàng ra VNĐ */
-    fxw: "2PACX-1vRBzYH7dMHHBU1PhVf368oCNlLhKhGFclc4VuH9nucqShlrk5fxbYtUUBUUAbYXzm7c3nXO6P7Yb9vQ"
+    fxw: "2PACX-1vRBzYH7dMHHBU1PhVf368oCNlLhKhGFclc4VuH9nucqShlrk5fxbYtUUBUUAbYXzm7c3nXO6P7Yb9vQ",
+    /* PVH17 · Topup login — mỗi ví một file riêng */
+    tp_steam: "2PACX-1vS5qz5JikgaL2nCpmln9LkcgSlvwDswXFbIb4y8iLem5NYusVqxJtx1rkz3yy6gpspfW8X2aeI-1hVL",
+    tp_gopay: "2PACX-1vRomqAFm8lMvTv01E-7k6ClJfzvNIexg_BWU0wKkIqRw4xC3oLXzJFfexXjus30sEdcacqKHOl-8H98",
+    tp_genshin: "2PACX-1vQG1EflqxcfdlkW5YfF8GU6dy0I_u0a-ZSqjk6JmLe-HH_CxgbZlNPTYuDxd1sEjg4y2xL91p-PAZU-"
   };
   const ALLOW = {
     def: new Set([
@@ -26,7 +30,10 @@ module.exports = async (req, res) => {
     gc13: new Set(["505929777","1216897209"]),
     glx: new Set(["1473618411"]),
     glx2: new Set(["511652200"]),
-    fxw: new Set(["1739295342"])
+    fxw: new Set(["1739295342"]),
+    tp_steam: new Set(["1811720206"]),
+    tp_gopay: new Set(["1811720206"]),
+    tp_genshin: new Set(["1620592319"])
   };
   const f = String((req.query && req.query.f) || "def");
   const gid = String((req.query && req.query.gid) || "");
