@@ -19,7 +19,11 @@ const FILES_ALL = {
   /* Team Currency (L5) — tab REPORT_T10: báo cáo bán Currency theo ngày */
   l5: "2PACX-1vSuqo6KAW939YZkj6wvqQV7nFGUI1kEoxOeAEF1fHLqAMt-d8hxiXbdWQ-LX-o2UWDibxR05YP27vf5",
   /* Update Game Topup Login — tab "News (Auto)" và "Follow Update (Auto)" */
-  upd: "2PACX-1vRYl694JJAvEPsY8uNOXxsLh626QgOQvJGB7SPNwza5qA6Bg0aCb8zUYEEii_OxfO4eydGWaYz0thbX"
+  upd: "2PACX-1vRYl694JJAvEPsY8uNOXxsLh626QgOQvJGB7SPNwza5qA6Bg0aCb8zUYEEii_OxfO4eydGWaYz0thbX",
+  /* Topup login (PVH17): mỗi ví một file riêng */
+  tp_steam: "2PACX-1vS5qz5JikgaL2nCpmln9LkcgSlvwDswXFbIb4y8iLem5NYusVqxJtx1rkz3yy6gpspfW8X2aeI-1hVL",
+  tp_gopay: "2PACX-1vRomqAFm8lMvTv01E-7k6ClJfzvNIexg_BWU0wKkIqRw4xC3oLXzJFfexXjus30sEdcacqKHOl-8H98",
+  tp_genshin: "2PACX-1vQG1EflqxcfdlkW5YfF8GU6dy0I_u0a-ZSqjk6JmLe-HH_CxgbZlNPTYuDxd1sEjg4y2xL91p-PAZU-"
 };
 const GIDS = { tc: "1496740945", gp_ngay: "511745866", ns: "423402286" /* Năng suất Nhân viên */ };
 /* Từ T10/2026 năng suất đọc ở file RIÊNG "Báo cáo Năng Suất Xử lý đơn 2026", tab "BC đơn":
