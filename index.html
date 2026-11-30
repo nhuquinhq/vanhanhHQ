@@ -725,20 +725,29 @@ function renderGroupReport(host,cfg){
    const sheetT=tots[sp]?tmn.reduce((a,mi)=>a+(tots[sp][mi]||0),0):null;
    /* ô tổng hiển thị THEO HÀNG TỔNG SHEET khi khối có hàng tổng; cộng chi tiết chỉ dùng đối soát */
    agg[sp]={list,tot,sheetT,disp:sheetT!=null?sheetT:tot};});
+ /* SPDV nào trong kỳ không nhập gì thì ẩn hẳn (ô tổng + card), chỉ ghi một dòng cho biết
+    — trước đây tháng không nhập Robux vẫn chiếm một card trống giữa trang */
+ const spsC=sps.filter(sp=>agg[sp].disp>0||agg[sp].tot>0),spsT=sps.filter(sp=>!(agg[sp].disp>0||agg[sp].tot>0));
  /* diễn giải tự động theo từng SPDV */
  const gIns=[];
- (()=>{const all=sps.map(sp=>[sp,agg[sp].disp]).sort((a,b)=>b[1]-a[1]);const allT=all.reduce((a,x)=>a+x[1],0);
-   if(all.length>1&&allT>0)gIns.push(`Trong ${sps.length} SPDV, <b>${all[0][0]}</b> có CO Nhập lớn nhất: ${fmt(all[0][1])} (${pct(all[0][1]/allT)} tổng).`);
-   sps.forEach(sp=>{const L=agg[sp].list;if(!L.length)return;
+ (()=>{const all=spsC.map(sp=>[sp,agg[sp].disp]).sort((a,b)=>b[1]-a[1]);const allT=all.reduce((a,x)=>a+x[1],0);
+   if(all.length>1&&allT>0)gIns.push(`Trong ${spsC.length} SPDV có nhập, <b>${all[0][0]}</b> có CO Nhập lớn nhất: ${fmt(all[0][1])} (${pct(all[0][1]/allT)} tổng).`);
+   if(spsT.length)gIns.push(`Kỳ này <b>không nhập</b>: ${spsT.join(' · ')} — đã ẩn khỏi trang để khỏi chiếm chỗ.`);
+   spsC.forEach(sp=>{const L=agg[sp].list;if(!L.length)return;
      const mSer=tmn.map(mi=>(tots[sp]?(tots[sp][mi]||0):src[sp].reduce((a,x)=>a+(x[1][mi]||0),0)));
      const st=insSeries(mSer);
      const t2=L.slice(0,2).reduce((a,x)=>a+x[1],0);
      gIns.push(`<b>${sp}</b>: dẫn đầu là <b>${L[0][0]}</b> chiếm ${pct(L[0][1]/(agg[sp].tot||1))}${L.length>1?`, top 2 gộp ${pct(t2/(agg[sp].tot||1))} trong ${L.length} ${cfg.unit}`:` (${cfg.unit} duy nhất)`}${tmn.length>1&&st&&st.mom!=null?`; tháng gần nhất ${insUD(st.mom)} so tháng trước`:''}${tmn.length>1&&st?`; cao nhất ${insT(tmn,st.hi)}`:''}.`);});
    const nt=insNote(tmn);if(nt)gIns.push(nt);})();
- let h=`<div class="small" style="margin-bottom:10px">Phạm vi ${scopeLabel()} · CO Nhập theo ${cfg.unit} (cộng trọn tháng chạm khoảng: ${tmn.map(m=>'T'+(m+1)).join('+')}) · ${sps.length} SPDV · bấm <b>Cả kỳ</b> để khớp cột "2026"</div>`;
- h+=`<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${sps.map(sp=>kpi('Tổng CO Nhập · '+sp,fmt(agg[sp].disp),agg[sp].list.length+' '+cfg.unit+' · top: '+(agg[sp].list[0]?agg[sp].list[0][0]:'—')+(agg[sp].sheetT!=null?' · theo hàng tổng sheet':''))).join('')}</div>`;
+ if(!spsC.length){host.innerHTML=`<div class="note">Phạm vi ${scopeLabel()} chưa có SPDV nào phát sinh nhập trên ${cfg.name}. Đổi Từ ngày/Đến ngày hoặc bấm <b>Cả kỳ</b> để xem lại.</div>`;return;}
+ let h=`<div class="small" style="margin-bottom:10px">Phạm vi ${scopeLabel()} · CO Nhập theo ${cfg.unit} (cộng trọn tháng chạm khoảng: ${tmn.map(m=>'T'+(m+1)).join('+')}) · ${spsC.length} SPDV có nhập${spsT.length?' · ẩn '+spsT.length+' SPDV không nhập trong kỳ ('+spsT.join(', ')+')':''} · bấm <b>Cả kỳ</b> để khớp cột "2026"</div>`;
+ h+=`<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${spsC.map(sp=>kpi('Tổng CO Nhập · '+sp,fmt(agg[sp].disp),agg[sp].list.length+' '+cfg.unit+' · top: '+(agg[sp].list[0]?agg[sp].list[0][0]:'—')+(agg[sp].sheetT!=null?' · theo hàng tổng sheet':''))).join('')}</div>`;
  h+='<div class="grid2">';
- sps.forEach((sp,idx)=>{
+ /* khối nhiều NCC (hoặc khối duy nhất còn lại) trải hết chiều ngang: biểu đồ cao hơn,
+    bảng mở rộng để nhìn trọn danh sách, không phải cuộn trong một ô hẹp */
+ const rongRa=sp=>agg[sp].list.length>6||spsC.length===1;
+ spsC.forEach((sp,idx)=>{
+   const rong=rongRa(sp),nTop=rong?20:10;
    const list=agg[sp].list,tot=agg[sp].tot,sheetT=agg[sp].sheetT;
    const diff=sheetT!=null?tot-sheetT:null;
    /* 3 mức đối soát: khớp tuyệt đối (xanh) · lệch nhỏ ≤0.1% (vàng) · lệch lớn (đỏ) */
@@ -747,17 +756,17 @@ function renderGroupReport(host,cfg){
      if(diff===0)dsHtml=`<div class="small" style="text-align:center;margin:-4px 0 6px;color:#0f7a4d">Đối soát: cộng ${cfg.unit} ${fmt(tot)} ✓ khớp tuyệt đối hàng tổng sheet</div>`;
      else if(Math.abs(diff)<=Math.max(1,Math.round((sheetT||0)*0.001)))dsHtml=`<div class="small" style="text-align:center;margin:-4px 0 6px;color:#8a5b12">Đối soát: cộng ${cfg.unit} ${fmt(tot)} ≈ hàng tổng sheet ${fmt(sheetT)} (lệch nhỏ ${fmt(Math.abs(diff))} · ${pct(Math.abs(diff)/(sheetT||1))})</div>`;
      else dsHtml=`<div class="small" style="text-align:center;margin:-4px 0 6px;color:#b91c1c;font-weight:bold">Đối soát: cộng ${cfg.unit} ${fmt(tot)} ≠ hàng tổng sheet ${fmt(sheetT)} (lệch ${fmt(diff)}) — hàng tổng khối này có thể không phải tổng cộng ${cfg.unit}</div>`;}
-   h+=`<div class="card"><h3>${sp} — ${list.length} ${cfg.unit} · ${fmt(agg[sp].disp)}</h3>
+   h+=`<div class="card"${rong?' style="grid-column:1/-1"':''}><h3>${sp} — ${list.length} ${cfg.unit} · ${fmt(agg[sp].disp)}</h3>
      ${dsHtml}
-     <div class="chartbox sm"><canvas id="${cfg.pfx}_${idx}"></canvas></div>
-     <div class="small" style="text-align:center;margin-top:4px">Biểu đồ: top 10 · bảng dưới: đầy đủ ${list.length} ${cfg.unit}</div>
-     <div class="scroll" style="max-height:280px;margin-top:6px"><table class="tbl"><thead><tr><th>${cfg.unit}</th>${tmn.map(mi=>`<th class="n">T${pad2(mi+1)}</th>`).join('')}<th class="n">Tổng</th><th class="n">%</th></tr></thead><tbody>
+     <div class="chartbox${rong?'':' sm'}"${rong?` style="height:${Math.min(600,Math.max(240,30*Math.min(list.length,nTop)))}px"`:''}><canvas id="${cfg.pfx}_${idx}"></canvas></div>
+     <div class="small" style="text-align:center;margin-top:4px">Biểu đồ: top ${Math.min(list.length,nTop)} · bảng dưới: đầy đủ ${list.length} ${cfg.unit}</div>
+     <div class="scroll" style="max-height:${rong?520:280}px;margin-top:6px"><table class="tbl"><thead><tr><th>${cfg.unit}</th>${tmn.map(mi=>`<th class="n">T${pad2(mi+1)}</th>`).join('')}<th class="n">Tổng</th><th class="n">%</th></tr></thead><tbody>
      ${list.map(x=>`<tr><td>${x[0]}</td>${tmn.map(mi=>`<td class="n">${fmtn(x[2][mi])}</td>`).join('')}<td class="n"><b>${fmtn(x[1])}</b></td><td class="n">${pct(x[1]/(tot||1))}</td></tr>`).join('')}
      <tr style="font-weight:bold;background:#eef4ff"><td>Cộng ${list.length} ${cfg.unit}</td>${tmn.map(mi=>`<td class="n">${fmtn(list.reduce((a,x)=>a+(x[2][mi]||0),0))}</td>`).join('')}<td class="n">${fmtn(tot)}</td><td class="n">100%</td></tr>
      ${sheetT!=null?`<tr style="font-weight:bold;color:#0b3a8f;background:#eef4ff"><td>Hàng tổng trên sheet</td>${tmn.map(mi=>`<td class="n">${fmtn(tots[sp][mi])}</td>`).join('')}<td class="n">${fmtn(sheetT)}</td><td class="n">—</td></tr>`:''}
      </tbody></table></div></div>`;});
  h+='</div>';h+=insightCard(gIns);host.innerHTML=h;
- sps.forEach((sp,idx)=>{const list=agg[sp].list.slice(0,10);mk(cfg.pfx+"_"+idx,{type:'bar',data:{labels:list.map(x=>x[0]),datasets:[{data:list.map(x=>x[1]),backgroundColor:list.map((_,i)=>i===0?'#24594F':(i<4?'#357D71':'#9BBA74'))}]},options:hbarOpt()});});
+ spsC.forEach((sp,idx)=>{const list=agg[sp].list.slice(0,rongRa(sp)?20:10);mk(cfg.pfx+"_"+idx,{type:'bar',data:{labels:list.map(x=>x[0]),datasets:[{data:list.map(x=>x[1]),backgroundColor:list.map((_,i)=>i===0?'#24594F':(i<4?'#357D71':'#9BBA74'))}]},options:hbarOpt()});});
 }
 
 /* ===== DIỄN GIẢI & PHÂN TÍCH TỰ ĐỘNG (sinh từ số liệu trong phạm vi lọc) ===== */
