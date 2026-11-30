@@ -1494,7 +1494,7 @@ module.exports = async (req, res) => {
       const iD = tim(/^(date|ngay)$/);
       let iV = tim(/^co\s*vi$/); if (iV < 0) iV = tim(/^co\s*usd$/);
       if (iV < 0) iV = tim(/gia\s*von.*vnd/); if (iV < 0) iV = tim(/^gia\s*von/);
-      const iW = tim(/phan\s*loai\s*vi/), iM = tim(/ma\s*don/);
+      const iW = tim(/phan\s*loai\s*vi/), iM = tim(/ma\s*don/), iN = tim(/nguoi\s*xu\s*ly/);
       if (iV < 0) { rp.push("\n[" + d.ten + "] KHONG THAY cot tien. Tieu de dong " + hr + ": " + H.filter(x => x).join(" | ")); continue; }
       const dv = d.dv || (/vnd|vnđ/.test(H[iV]) ? "VND" : "USD");
       const th = {}, vi = {}, ns = {}; let bo = 0, xau = [];
