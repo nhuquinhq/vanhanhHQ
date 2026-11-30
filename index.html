@@ -334,10 +334,10 @@ const SUPER_ADMIN="quynhhtn@hqplay.vn";
 const ROLE_LABEL={admin:"Admin (toàn quyền)",leader:"Leader (vận hành)",nhanvien:"Nhân viên"};
 const ROLE_PAGES={
  admin:"all",
- leader:["TQ","PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13","PVH15"],
+ leader:["TQ","PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13","PVH15","PVH16"],
  nhanvien:["PVH10"]
 };
-const ALL_PAGES=["TQ","PVH1","PVH2","PVH3","PVH4","PVH5","PVH6","PVH7","PVH8","PVH9","PVH10","PVH11","PVH12","PVH13","PVH14","PVH15","SRC"];
+const ALL_PAGES=["TQ","PVH1","PVH2","PVH3","PVH4","PVH5","PVH6","PVH7","PVH8","PVH9","PVH10","PVH11","PVH12","PVH13","PVH14","PVH15","PVH16","SRC"];
 function pageName(id){if(id==='TQ')return 'Tổng quan';if(id==='SRC')return 'Nguồn & Cấu hình';return PAGES[id]?PAGES[id].title.replace(/^PVH\d+\s*·\s*/,'PVH'+id.slice(3)+' · '):id;}
 let MY_EMAIL=null,MY_ROLE=null,MY_PAGES=[];
 /* ô nhập "báo cáo được xem": "all"/"tất cả" · danh sách mã "TQ,PVH1,PVH10" · trống = null (theo vai trò) */
@@ -619,6 +619,14 @@ function prevScope(fn){const n=rangeDays().length;const cf=FROM,ct=TO;
 
 /* ===== BỘ LỌC (mọi trang) ===== */
 function renderFilters(){const f=document.getElementById('filters');if(curr==="SRC"){f.innerHTML='';return;}
+ if(curr==="PVH16"){ /* trang báo cáo tháng: chỉ chọn tháng */
+  bcInit('thang');
+  f.innerHTML=`
+  <div class="fg" style="min-width:220px"><label>Tháng báo cáo</label><select id="fM16" onchange="setM16(this.value)">${m16Opts()}</select></div>
+  <button class="btn" style="background:linear-gradient(90deg,#7c3aed,#2e86e6)" onclick="askOpen()">💬 Hỏi đáp</button>
+  <button class="btn" onclick="xuatSlide(this)">📤 Xuất slide</button>
+  <button class="btn" onclick="applyFilter()">↻ Làm mới</button>`;
+  return;}
  if(curr==="PVH15"){ /* trang báo cáo tuần chỉ dùng MỘT bộ lọc: chọn tuần */
   w15Init();
   f.innerHTML=`
@@ -766,6 +774,181 @@ function insNote(tmn){if(!tmn||!tmn.length)return null;const t=TD,last=tmn[tmn.l
   return `<i>Lưu ý: T${pad2(last+1)} mới có số đến ${pad2(t.d)}/${pad2(t.mo+1)} (chưa trọn tháng) — các mức giảm so tháng này chỉ mang tính tham khảo.</i>`;
  return null;}
 
+/* ===== KHUÔN BÁO CÁO DÙNG CHUNG cho PVH15 (tuần) và PVH16 (tháng) =====
+   Cùng một bố cục và cùng nguồn số; chỉ khác KỲ so sánh:
+     tuần  → tuần đang chọn · tuần liền trước · cùng kỳ tháng trước (7 ngày, lùi 1 tháng)
+     tháng → tháng đang chọn · tháng liền trước · hai tháng trước */
+function bcKy(host,KY){
+   bcInit(KY);bcSync(KY);
+   {const R0=bcRng(KY,0);
+    document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">${R0.ten}: ${R0.lab}</span> &nbsp; ${PAGES[bcTrang(KY)].meta}`;}
+   host.innerHTML=spinner("Đang gom số liệu ${KY==='thang'?'tháng':'tuần'}: nhập chi tiết · giá vốn Robux · tồn kho · automation · năng suất…");
+   Promise.all([ensureRaw(['og','razer','rbx','sc']),ensureFX(),robuxDaily(),gc13Daily(),glxDaily(),slaRows('tc'),khoCTData(),autoTCData(),nhapCTData(),fxwData()]).then(([,,,,,Rt,KC,AU])=>{
+     if(curr!==bcTrang(KY))return;
+     const A=bcRng(KY,0),B=bcRng(KY,-1),C=bcRng(KY,-2);
+     const TH=KY==='thang';
+     const tenC=TH?C.ten:'Cùng kỳ T.trước';          /* cột thứ 3: hai tháng trước · hay cùng kỳ tháng trước */
+     const d1=TH?'± tháng':'± tuần',d2=TH?'± 2 tháng':'± tháng';
+     const tenC3=TH?C.ten.toLowerCase():'cùng kỳ tháng trước';   /* nhãn ô KPI cột thứ 3 */
+     const chg=(a,b)=>a?`<span class="${b>=a?'up':'down'}">${b>=a?'+':'−'}${pct(Math.abs(b-a)/a)}</span>`:'—';
+     const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
+     /* bảng 3 kỳ dùng chung: [{name,a,b,c}] */
+     const tbl=(rows,fm,unit)=>`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Hạng mục</th>
+       <th class="n">${A.ten}<br><span class="small">${A.lab}</span></th><th class="n">${B.ten}<br><span class="small">${B.lab}</span></th><th class="n">${d1}</th>
+       <th class="n">${tenC}<br><span class="small">${C.lab}</span></th><th class="n">${d2}</th></tr></thead><tbody>
+       ${rows.map(r=>`<tr><td>${r.name}</td><td class="n"><b>${fm(r.a)}</b></td><td class="n">${fm(r.b)}</td><td class="n">${chg(r.b,r.a)}</td><td class="n">${fm(r.c)}</td><td class="n">${chg(r.c,r.a)}</td></tr>`).join('')}
+       </tbody></table></div>${unit?`<div class="small" style="margin-top:6px">${unit}</div>`:''}</div>`;
+     const grp=(id,names,rows)=>mk(id,{type:'bar',data:{labels:names,datasets:[
+        {label:A.ten,data:rows.map(r=>r.a),backgroundColor:'#357D71'},
+        {label:B.ten,data:rows.map(r=>r.b),backgroundColor:'#94a3b8'},
+        {label:tenC,data:rows.map(r=>r.c),backgroundColor:'#DCE7D5'}]},options:barOpt(true)});
+     let h=`<div class="small" style="margin:0 4px 8px">So sánh: <b>${A.ten}</b> (${A.lab}) ↔ <b>${B.ten}</b> (${B.lab}) ↔ <b>${tenC}</b> (${C.lab})</div>`;
+     /* ---------- 1) Nhập chi tiết — tab "Data Chi tiết" (Nhập USDT + Nhập VNĐ) ---------- */
+     const NS=[A,B,C].map(r=>p15Series(r.f,r.t));
+     let spRows,tA,tB,tC;
+     if(NS[0]){
+       spRows=NS[0].map((x,i)=>({name:x.name,tien:x.tien,usd:x.usd,a:x.tot,b:NS[1][i].tot,c:NS[2][i].tot,
+         ra:x.raw,rb:NS[1][i].raw,rc:NS[2][i].raw})).filter(r=>r.a||r.b||r.c);
+       tA=spRows.reduce((x,r)=>x+r.a,0);tB=spRows.reduce((x,r)=>x+r.b,0);tC=spRows.reduce((x,r)=>x+r.c,0);
+       const topSp=[...spRows].sort((x,y)=>y.a-x.a)[0];
+       const fu=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'-';
+       const uRows=spRows.filter(r=>r.tien==='USDT'),iRows=spRows.filter(r=>r.tien==='IDR'),vRows=spRows.filter(r=>r.tien==='VNĐ');
+       const sumR=(L,k)=>L.reduce((x,r)=>x+r[k],0);
+       const uA=sumR(uRows,'ra'),iA=sumR(iRows,'ra'),vA=sumR(vRows,'ra'),uAv=sumR(uRows,'a'),iAv=sumR(iRows,'a');
+       const fxA=fxwRate(A.f),fxI=fxwRateIdr(A.f);   /* tỷ giá CO của tuần đang xem — để ghi chú cho dễ đối chiếu */
+       const f2n=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:3}):'-';
+       const fxNote=FXW?('tỷ giá CO theo tuần — '+(TH?'mỗi ngày quy theo tỷ giá tuần của ngày đó, đầu kỳ: ':A.ten.toLowerCase()+': ')+fmt(fxA)+' đ/USDT'+(FXW.idr?' · '+f2n(fxI)+' đ/IDR':'')+' (bảng tỷ giá HQS hàng tuần)')
+                       :('⚠ chưa đọc được bảng tỷ giá tuần — tạm tính '+fmt(FX15)+' đ/USDT · '+f2n(FXIDR15)+' đ/IDR');
+       h+=box('1 · Nhập chi tiết — tab "Data Chi tiết"','Mỗi ngày một dòng · giữ nguyên ba nhóm Nhập USDT, Nhập IDR và Nhập VNĐ như trên sheet; số tổng quy VNĐ theo '+fxNote)
+        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab+" · quy VNĐ")}${kpi("So "+B.ten.toLowerCase(),tB?((tA>=tB?'+':'−')+fmt(Math.abs(tA-tB))):'—',tB?chg(tB,tA):'kỳ trước chưa có số')}${kpi("So "+tenC3,tC?((tA>=tC?'+':'−')+fmt(Math.abs(tA-tC))):'—',tC?chg(tC,tA):'kỳ trước chưa có số')}${kpi("Nhập USDT "+A.ten.toLowerCase(),fu(uA),"≈ "+fmt(uAv)+" đ · nhập VNĐ "+fmt(vA)+" đ")}${kpi("Nhập IDR "+A.ten.toLowerCase(),fu(iA),iA?("≈ "+fmt(iAv)+" đ"):"kỳ này chưa có số")}${kpi("Nguồn lớn nhất",topSp&&topSp.a?topSp.name:'—',topSp&&topSp.a?fmt(topSp.a)+' đ · '+pct(topSp.a/(tA||1)):'')}</div>
+         <div class="grid2">${cc("CO Nhập theo nguồn — 3 kỳ (quy VNĐ)","w1")}${cc("Tỉ trọng nhập "+A.ten.toLowerCase()+" theo loại tiền (quy VNĐ)","w1b")}</div>`
+        +(uRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP USDT — nguyên tệ</div>`
+          +tbl(uRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG USDT</b>',a:uA,b:sumR(uRows,'rb'),c:sumR(uRows,'rc')}]),fu,'Đơn vị: USDT (đúng số trên sheet, chưa quy đổi).'):'')
+        +(iRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP IDR — nguyên tệ</div>`
+          +tbl(iRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG IDR</b>',a:iA,b:sumR(iRows,'rb'),c:sumR(iRows,'rc')}]),fmtn,'Đơn vị: IDR (đúng số trên sheet, chưa quy đổi).'):'')
+        +(vRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP VNĐ — nguyên tệ</div>`
+          +tbl(vRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG VNĐ</b>',a:vA,b:sumR(vRows,'rb'),c:sumR(vRows,'rc')}]),fmtn,'Đơn vị: VNĐ.'):'')
+        +`<div class="small" style="margin:14px 4px 6px;font-weight:700">Tất cả nguồn — quy về VNĐ</div>`
+        +tbl(spRows.map(r=>({name:r.name+(r.tien!=='VNĐ'?' <span class="small">('+r.tien+')</span>':''),a:r.a,b:r.b,c:r.c}))
+            .concat([{name:'<b>TỔNG</b>',a:tA,b:tB,c:tC}]),fmtn,'Đơn vị: VNĐ · USDT quy đổi theo '+fxNote+'. Mỗi ngày dùng tỷ giá của đúng tuần ngày đó nên hai tuần khác nhau có thể khác tỷ giá.');
+     }else{
+       /* chưa đọc được tab mới (chưa xuất bản / mất mạng) → tạm dùng cách cũ để trang không trống */
+       const S3=[A,B,C].map(r=>p13Series(r.f,r.t));
+       spRows=S3[0].map((x,i)=>({name:x.name,a:x.tot,b:S3[1][i].tot,c:S3[2][i].tot})).filter(r=>r.a||r.b||r.c);
+       tA=spRows.reduce((x,r)=>x+r.a,0);tB=spRows.reduce((x,r)=>x+r.b,0);tC=spRows.reduce((x,r)=>x+r.c,0);
+       h+=box('1 · Nhập chi tiết theo SPDV (nguồn tạm)','⚠ Chưa đọc được tab "Data Chi tiết" (gid '+NHAPCT_GID+') — đang tạm gom từ các tab RAW như trước')
+        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab)}${kpi("So "+B.ten.toLowerCase(),tB?chg(tB,tA):'—',tB?fmt(tB)+' đ':'kỳ trước chưa có số')}${kpi("So "+tenC3,tC?chg(tC,tA):'—',tC?fmt(tC)+' đ':'kỳ trước chưa có số')}</div>
+         <div class="grid2" style="grid-template-columns:1fr">${cc("CO Nhập theo SPDV — 3 kỳ (VND)","w1")}</div>`
+        +tbl(spRows.concat([{name:'<b>TỔNG</b>',a:tA,b:tB,c:tC}]),fmtn,'Đơn vị: VND.');
+     }
+     /* ---------- 2) PVH6 · Tồn kho & tuổi tồn ---------- */
+     h+=box('2 · PVH6 — Tồn kho & tuổi tồn','⚠ Nguồn tồn kho là ẢNH CHỤP HIỆN TẠI (sheet không lưu lịch sử theo ngày) — không so sánh được theo tuần');
+     if(KC&&KC.items&&KC.items.length){
+       const its=KC.items.filter(x=>x.ton>0).sort((a,b)=>b.ton-a.ton);
+       const tot=KC.tot?KC.tot.ton:its.reduce((a,x)=>a+x.ton,0);
+       /* nhãn đầy đủ để không lẫn: "Tồn các game khác" có ở cả BD10F và HQS200 */
+       const nhanDay=x=>(x.pkd&&x.game&&x.pkd!==x.game)?x.pkd+' · '+x.game:(x.label||'—');
+       h+=`<div class="kpis">${kpi("Tổng CO tồn",fmt(tot),"ảnh chụp hiện tại")}${kpi("Số hạng mục còn tồn",fmtn(its.length),"")}${kpi("Tồn lớn nhất",its[0]?nhanDay(its[0]):'—',its[0]?fmt(its[0].ton)+' đ · '+pct(its[0].ton/(tot||1)):'')}${kpi("Top 3 chiếm",pct(its.slice(0,3).reduce((a,x)=>a+x.ton,0)/(tot||1)),"tổng tồn")}</div>
+        <div class="grid2" style="grid-template-columns:1fr">${cc("Tồn theo hạng mục (top 12)","w3")}</div>`
+        /* bảng giữ nguyên bố cục của sheet: Sản phẩm · PKD · Game — tên nhóm chỉ ghi ở dòng đầu như ô gộp */
+        +(function(){let sp0='',pk0='';
+          const dong=KC.items.map(x=>{
+            const sp=x.sp!==sp0?(sp0=x.sp,x.sp||''):'';
+            const pk=(x.pkd&&x.pkd!==pk0)?(pk0=x.pkd,x.pkd):'';
+            const nen=sp?' style="border-top:2px solid #cfd9e6"':'';
+            return `<tr${nen}><td><b>${sp}</b></td><td>${pk}</td><td>${x.game||(pk?'':x.label)}</td>`
+              +`<td class="n">${x.ton?fmtn(x.ton):'—'}</td><td class="n">${x.ton?pct(x.ton/(tot||1)):''}</td>`
+              +`<td class="n">${x.mx?fmtn(x.mx):'—'}</td><td class="small">${x.note||''}</td></tr>`;}).join('');
+          return `<div class="card"><h3>Bảng tồn kho — đúng cấu trúc file TỒN KHO HQGROUP</h3><div class="scroll" style="max-height:520px">
+            <table class="tbl"><thead><tr><th>Sản phẩm</th><th>PKD đang bán</th><th>Game</th><th class="n">Tổng CO tồn</th><th class="n">%</th><th class="n">Tiền kho tối đa</th><th>Ghi chú</th></tr></thead>
+            <tbody>${dong}<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td></td><td></td><td class="n">${fmtn(tot)}</td><td class="n">100%</td><td class="n">${fmtn(KC.tot?KC.tot.mx:0)}</td><td></td></tr></tbody></table></div>
+            <div class="small" style="margin-top:6px">Lấy nguyên trạng từ tab "Tổng tồn HQ": dòng nào trên file trống CO tồn thì ở đây ghi "—". Ô gộp Sản phẩm/PKD được giữ như trên sheet.</div></div>`;})();
+     } else h+=`<div class="note">Chưa đọc được file TỒN KHO HQGROUP — xem trang PVH6 để biết chi tiết lỗi.</div>`;
+     /* ---------- 3) PVH9 · Automation / thủ công ---------- */
+     /* tháng của tuần đang xem = tháng CHIẾM NHIỀU NGÀY NHẤT trong tuần (hoà thì lấy tháng sau):
+        tuần 28/09–04/10 có 4 ngày thuộc T10 nên đi sâu vào T10, không còn bám theo ngày đầu tuần */
+     const dMi={};rangeDays2(A.f,A.t).forEach(k=>{const m=+k.slice(5,7)-1;dMi[m]=(dMi[m]||0)+1;});
+     const mi=+Object.keys(dMi).sort((x,y)=>(dMi[y]-dMi[x])||(y-x))[0], pm=mi>0?mi-1:null;
+     h+=box('3 · PVH9 — Tỉ lệ đơn thủ công / tự động','⚠ Nguồn chỉ có số THEO THÁNG — cột chồng so tỉ lệ giữa các tháng, biểu đồ tròn cho tháng T'+pad2(mi+1));
+     if(AU){
+       const man=AU.man.m,aut=AU.auto.m;
+       const rt=i=>{const t=man[i]+aut[i];return t?aut[i]/t:0;};
+       const tM=man[mi]+aut[mi];
+       h+=`<div class="kpis">${kpi("% Tự động T"+pad2(mi+1),pct(rt(mi)),"đơn Bot / tổng đơn")}${kpi("Tháng trước",pm!=null?pct(rt(pm)):'—',pm!=null?"T"+pad2(pm+1):'')}${kpi("Chênh lệch",pm!=null?((rt(mi)>=rt(pm)?'+':'−')+Math.abs((rt(mi)-rt(pm))*100).toFixed(1).replace('.',',')+' điểm'):'—',"so tháng trước")}${kpi("Đơn T"+pad2(mi+1),fmtn(tM),"tự động "+fmtn(aut[mi])+" · thủ công "+fmtn(man[mi]))}</div>
+        <div class="grid2" style="grid-template-columns:1fr">${cc("Thủ công vs Tự động theo THÁNG (cột chồng) + đường % tự động — cột đậm là T"+pad2(mi+1),"w4")}</div>
+        <div class="grid2">${cc("Tỉ lệ Thủ công / Tự động — T"+pad2(mi+1),"w6")}${cc("Đơn THỦ CÔNG còn lại theo nguồn — T"+pad2(mi+1),"w7")}</div>
+        <div class="card"><h3>Chi tiết nguồn tháng ${pad2(mi+1)}</h3><div class="scroll"><table class="tbl"><thead><tr><th>Nguồn</th><th class="n">Thủ công</th><th class="n">Tự động</th><th class="n">Tổng</th><th class="n">% tự động hoá</th></tr></thead><tbody>
+        ${(function(){const km={};(AU.man.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:0,a:0};km[k.name].m+=k.m[mi]||0;});
+          (AU.auto.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:0,a:0};km[k.name].a+=k.m[mi]||0;});
+          const L=Object.keys(km).filter(n=>km[n].m||km[n].a).sort((x,y)=>(km[y].m+km[y].a)-(km[x].m+km[x].a));
+          const sm=man[mi]||0,sa=aut[mi]||0;
+          return L.map(n=>{const v=km[n],t=v.m+v.a;
+            return `<tr><td>${n}</td><td class="n">${fmtn(v.m)}</td><td class="n">${fmtn(v.a)}</td><td class="n"><b>${fmtn(t)}</b></td><td class="n">${t?pct(v.a/t):'—'}</td></tr>`;}).join('')
+          +`<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td class="n">${fmtn(sm)}</td><td class="n">${fmtn(sa)}</td><td class="n">${fmtn(sm+sa)}</td><td class="n">${(sm+sa)?pct(sa/(sm+sa)):'—'}</td></tr>`;})()}
+        </tbody></table></div><div class="small" style="margin-top:6px">Cột cuối cho biết mỗi nguồn đã tự động hoá được bao nhiêu phần trăm đơn — nguồn nào còn thấp là chỗ còn dư địa làm Bot.</div></div>`;
+       /* ---- bảng CẢ NĂM theo tháng: xem độ luỹ tiến tự động hoá của từng nguồn ---- */
+       h+=(function(){
+         const km={};(AU.man.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:Array(12).fill(0),a:Array(12).fill(0)};for(let i=0;i<12;i++)km[k.name].m[i]+=k.m[i]||0;});
+         (AU.auto.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:Array(12).fill(0),a:Array(12).fill(0)};for(let i=0;i<12;i++)km[k.name].a[i]+=k.m[i]||0;});
+         const ms=[];for(let i=0;i<12;i++)if(man[i]||aut[i])ms.push(i);
+         const names=Object.keys(km).filter(n=>km[n].m.some(x=>x)||km[n].a.some(x=>x))
+           .sort((x,y)=>(km[y].m.reduce((a,b)=>a+b,0)+km[y].a.reduce((a,b)=>a+b,0))-(km[x].m.reduce((a,b)=>a+b,0)+km[x].a.reduce((a,b)=>a+b,0)));
+         if(!ms.length||!names.length)return '';
+         const p1=v=>(v*100).toFixed(1).replace('.',',')+'%';
+         /* ô nguồn chỉ ghi SỐ ĐƠN cho gọn; mức tự động hoá thể hiện bằng độ đậm của màu nền
+            (rê chuột vào ô sẽ thấy % chi tiết). Riêng hàng TỔNG mới ghi % */
+         const cell=(mv,av,hi,isPct)=>{const t=mv+av;if(!t)return `<td class="n" style="color:#b6c2d0">—</td>`;
+           const r=av/t,bg=`background:rgba(99,138,85,${(r*0.42).toFixed(3)})${hi?';outline:2px solid #24594F;outline-offset:-2px':''}`;
+           return `<td class="n" style="${bg}" title="${fmtn(t)} đơn · ${p1(r)} tự động">${isPct?`<b>${p1(r)}</b>`:fmtn(t)}</td>`;};
+         const rows=names.map(n=>{const v=km[n],ym=v.m.reduce((a,b)=>a+b,0),ya=v.a.reduce((a,b)=>a+b,0);
+           return `<tr><td>${n}</td>${ms.map(i=>cell(v.m[i],v.a[i],i===mi)).join('')}${cell(ym,ya,0)}</tr>`;}).join('');
+         const tRow=`<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG · % tự động</td>${ms.map(i=>cell(man[i],aut[i],i===mi,1)).join('')}
+           ${cell(man.reduce((a,b)=>a+b,0),aut.reduce((a,b)=>a+b,0),0,1)}</tr>`;
+         return `<div class="card"><h3>Độ luỹ tiến tự động hoá cả năm — số đơn theo tháng</h3><div class="scroll">
+           <table class="tbl"><thead><tr><th>Nguồn</th>${ms.map(i=>`<th class="n">T${pad2(i+1)}</th>`).join('')}<th class="n">Cả năm</th></tr></thead>
+           <tbody>${rows}${tRow}</tbody></table></div>
+           <div class="small" style="margin-top:6px">Ô của từng nguồn là SỐ ĐƠN trong tháng; nền càng xanh đậm nghĩa là tháng đó nguồn ấy đã tự động hoá càng nhiều (rê chuột vào ô để xem % chi tiết). Hàng cuối là % tự động chung của cả phòng. Cột viền đậm là tháng T${pad2(mi+1)} đang xem.</div></div>`;})();
+     } else h+=`<div class="note">Chưa đọc được tab Automation / thủ công — xem trang PVH9.</div>`;
+     /* mục PVH10 (năng suất đơn thủ công) tạm bỏ khỏi báo cáo tuần — xem trang PVH10 */
+     host.innerHTML=h;
+     grp("w1",spRows.map(r=>r.name),spRows);
+     /* tỉ trọng nhập của tuần này theo loại tiền — cả ba đều đã quy về VNĐ nên so được với nhau */
+     if(spRows.length&&spRows[0].tien){
+       const tt=t=>spRows.filter(r=>r.tien===t).reduce((a,r)=>a+r.a,0);
+       const L=[['USDT',tt('USDT'),'#357D71'],['IDR',tt('IDR'),'#8E7CC3'],['VNĐ',tt('VNĐ'),'#C48D60']].filter(x=>x[1]>0);
+       if(L.length){
+         /* miếng nhỏ quá thì chữ không nằm vừa trong miếng (IDR, VNĐ chỉ vài %) nên % được ghi
+            luôn ở chú thích bên cạnh, và rê/bấm vào miếng nào cũng hiện đủ số tiền + % của miếng đó */
+         const tg=L.reduce((a,x)=>a+x[1],0),pc=v=>(v/tg*100).toFixed(1).replace('.',',')+'%';
+         const cfg=donut(L.map(x=>x[0]+' · '+pc(x[1])),L.map(x=>x[1]),L.map(x=>x[2]),false,true);
+         cfg.options.plugins.tooltip.callbacks.label=c=>(''+c.label).split(' · ')[0]+': '+fmtn(c.parsed)+' đ · '+pc(c.parsed);
+         cfg.options.plugins.legend.onClick=()=>{};   /* bấm vào chú thích KHÔNG ẩn loại tiền đó (mặc định của Chart.js) */
+         mk("w1b",cfg);
+       }
+     }
+     if(KC&&KC.items&&KC.items.length){const its=KC.items.filter(x=>x.ton>0).sort((a,b)=>b.ton-a.ton).slice(0,12);
+       const nhan=x=>(x.pkd&&x.game&&x.pkd!==x.game)?x.pkd+' · '+x.game:(x.label||'—');
+       mk("w3",{type:'bar',data:{labels:its.map(nhan),datasets:[{data:its.map(x=>x.ton),backgroundColor:'#357D71'}]},options:hbarOpt()});}
+     if(AU){const man=AU.man.m,aut=AU.auto.m;
+       const ms=[];for(let i=0;i<12;i++)if(man[i]||aut[i])ms.push(i);
+       const rt=i=>{const t=man[i]+aut[i];return t?aut[i]/t:0;};
+       const dim=(c,i)=>i===mi?c:c+'66'; /* tháng chứa tuần đang chọn để đậm, các tháng khác nhạt */
+       mk("w4",{type:'bar',data:{labels:ms.map(i=>'T'+pad2(i+1)),datasets:[
+         {label:'Thủ công',data:ms.map(i=>man[i]),backgroundColor:ms.map(i=>dim(RED,i)),stack:'s',order:2},
+         {label:'Tự động',data:ms.map(i=>aut[i]),backgroundColor:ms.map(i=>dim(GREEN,i)),stack:'s',order:2},
+         {label:'% tự động',data:ms.map(i=>+(rt(i)*100).toFixed(1)),type:'line',yAxisID:'y1',borderColor:'#24594F',backgroundColor:'#24594F',tension:.3,order:1}]},
+        plugins:[DL_BAR],
+        options:{layout:{padding:{top:18}},plugins:{legend:{display:true,position:'top',labels:{boxWidth:10}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset.yAxisID==='y1'?c.parsed.y+'%':fmt(c.parsed.y))}}},
+         scales:{x:{...noX,stacked:true},y:{...yG,stacked:true,ticks:{callback:fmtAxis}},y1:{position:'right',min:0,max:100,grid:{display:false},ticks:{callback:v=>v+'%'}}}}});
+       /* tròn 1: tỉ lệ thủ công / tự động của tháng đang xem */
+       if(man[mi]||aut[mi])mk("w6",donut(['Thủ công','Tự động'],[man[mi],aut[mi]],[RED,GREEN],0,1));
+       else{const el=document.getElementById("w6");if(el&&el.parentElement&&el.parentElement.parentElement)el.parentElement.parentElement.innerHTML='<h3>—</h3><div class="note" style="margin:0">Tháng '+pad2(mi+1)+' chưa có số.</div>';}
+       /* tròn 2: đơn thủ công còn lại đến từ nguồn nào */
+       {const L=(AU.man.kids||[]).map(k=>({n:k.name,v:k.m[mi]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+        if(L.length)mk("w7",donut(L.map(x=>x.n),L.map(x=>x.v),BLUE,0,1));
+        else{const el=document.getElementById("w7");if(el&&el.parentElement&&el.parentElement.parentElement)el.parentElement.parentElement.innerHTML='<h3>—</h3><div class="note" style="margin:0">Tháng '+pad2(mi+1)+' chưa có đơn thủ công theo nguồn.</div>';}}}
+   });
+}
 const PAGES={
  TQ:{title:"Tổng quan vận hành",meta:"Nguồn: Data theo SPDV — Nhập · Xuất · Thiệt hại · Dồn · Tồn theo tháng",render(host){
    const sc=scopeData();const prev=prevScope(scopeData);const mom=prev&&prev.totalNhap?sc.totalNhap/prev.totalNhap-1:0;
@@ -1178,176 +1361,8 @@ const PAGES={
      }
    });
  }},
- PVH15:{title:"PVH15 · Báo cáo tuần",meta:"Chọn tuần → so sánh với TUẦN LIỀN TRƯỚC và CÙNG KỲ THÁNG TRƯỚC (7 ngày cùng vị trí, lùi 1 tháng)",render(host){
-   w15Init();w15Sync();
-   {const R0=p15Rng(0);
-    document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">${R0.ten}: ${R0.lab}</span> &nbsp; ${p15Thang()?'Chọn “Cả tháng” → so sánh với THÁNG LIỀN TRƯỚC và HAI THÁNG TRƯỚC':PAGES.PVH15.meta}`;}
-   host.innerHTML=spinner("Đang gom số liệu tuần: nhập chi tiết · giá vốn Robux · tồn kho · automation · năng suất…");
-   Promise.all([ensureRaw(['og','razer','rbx','sc']),ensureFX(),robuxDaily(),gc13Daily(),glxDaily(),slaRows('tc'),khoCTData(),autoTCData(),nhapCTData(),fxwData()]).then(([,,,,,Rt,KC,AU])=>{
-     if(curr!=='PVH15')return;
-     const A=p15Rng(0),B=p15Rng(-1),C=p15Rng(-2);
-     const TH=p15Thang();
-     const tenC=TH?C.ten:'Cùng kỳ T.trước';          /* cột thứ 3: tháng trước nữa · hay cùng kỳ tháng trước */
-     const d1=TH?'± tháng':'± tuần',d2=TH?'± 2 tháng':'± tháng';
-     const chg=(a,b)=>a?`<span class="${b>=a?'up':'down'}">${b>=a?'+':'−'}${pct(Math.abs(b-a)/a)}</span>`:'—';
-     const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
-     /* bảng 3 kỳ dùng chung: [{name,a,b,c}] */
-     const tbl=(rows,fm,unit)=>`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Hạng mục</th>
-       <th class="n">${A.ten}<br><span class="small">${A.lab}</span></th><th class="n">${B.ten}<br><span class="small">${B.lab}</span></th><th class="n">${d1}</th>
-       <th class="n">${tenC}<br><span class="small">${C.lab}</span></th><th class="n">${d2}</th></tr></thead><tbody>
-       ${rows.map(r=>`<tr><td>${r.name}</td><td class="n"><b>${fm(r.a)}</b></td><td class="n">${fm(r.b)}</td><td class="n">${chg(r.b,r.a)}</td><td class="n">${fm(r.c)}</td><td class="n">${chg(r.c,r.a)}</td></tr>`).join('')}
-       </tbody></table></div>${unit?`<div class="small" style="margin-top:6px">${unit}</div>`:''}</div>`;
-     const grp=(id,names,rows)=>mk(id,{type:'bar',data:{labels:names,datasets:[
-        {label:A.ten,data:rows.map(r=>r.a),backgroundColor:'#357D71'},
-        {label:B.ten,data:rows.map(r=>r.b),backgroundColor:'#94a3b8'},
-        {label:tenC,data:rows.map(r=>r.c),backgroundColor:'#DCE7D5'}]},options:barOpt(true)});
-     let h=`<div class="small" style="margin:0 4px 8px">So sánh: <b>${A.ten}</b> (${A.lab}) ↔ <b>${B.ten}</b> (${B.lab}) ↔ <b>${tenC}</b> (${C.lab})</div>`;
-     /* ---------- 1) Nhập chi tiết — tab "Data Chi tiết" (Nhập USDT + Nhập VNĐ) ---------- */
-     const NS=[A,B,C].map(r=>p15Series(r.f,r.t));
-     let spRows,tA,tB,tC;
-     if(NS[0]){
-       spRows=NS[0].map((x,i)=>({name:x.name,tien:x.tien,usd:x.usd,a:x.tot,b:NS[1][i].tot,c:NS[2][i].tot,
-         ra:x.raw,rb:NS[1][i].raw,rc:NS[2][i].raw})).filter(r=>r.a||r.b||r.c);
-       tA=spRows.reduce((x,r)=>x+r.a,0);tB=spRows.reduce((x,r)=>x+r.b,0);tC=spRows.reduce((x,r)=>x+r.c,0);
-       const topSp=[...spRows].sort((x,y)=>y.a-x.a)[0];
-       const fu=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'-';
-       const uRows=spRows.filter(r=>r.tien==='USDT'),iRows=spRows.filter(r=>r.tien==='IDR'),vRows=spRows.filter(r=>r.tien==='VNĐ');
-       const sumR=(L,k)=>L.reduce((x,r)=>x+r[k],0);
-       const uA=sumR(uRows,'ra'),iA=sumR(iRows,'ra'),vA=sumR(vRows,'ra'),uAv=sumR(uRows,'a'),iAv=sumR(iRows,'a');
-       const fxA=fxwRate(A.f),fxI=fxwRateIdr(A.f);   /* tỷ giá CO của tuần đang xem — để ghi chú cho dễ đối chiếu */
-       const f2n=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:3}):'-';
-       const fxNote=FXW?('tỷ giá CO theo tuần — '+(TH?'mỗi ngày quy theo tỷ giá tuần của ngày đó, đầu kỳ: ':A.ten.toLowerCase()+': ')+fmt(fxA)+' đ/USDT'+(FXW.idr?' · '+f2n(fxI)+' đ/IDR':'')+' (bảng tỷ giá HQS hàng tuần)')
-                       :('⚠ chưa đọc được bảng tỷ giá tuần — tạm tính '+fmt(FX15)+' đ/USDT · '+f2n(FXIDR15)+' đ/IDR');
-       h+=box('1 · Nhập chi tiết — tab "Data Chi tiết"','Mỗi ngày một dòng · giữ nguyên ba nhóm Nhập USDT, Nhập IDR và Nhập VNĐ như trên sheet; số tổng quy VNĐ theo '+fxNote)
-        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab+" · quy VNĐ")}${kpi("So "+B.ten.toLowerCase(),tB?((tA>=tB?'+':'−')+fmt(Math.abs(tA-tB))):'—',tB?chg(tB,tA):'kỳ trước chưa có số')}${kpi("So "+tenC.toLowerCase(),tC?((tA>=tC?'+':'−')+fmt(Math.abs(tA-tC))):'—',tC?chg(tC,tA):'kỳ trước chưa có số')}${kpi("Nhập USDT "+A.ten.toLowerCase(),fu(uA),"≈ "+fmt(uAv)+" đ · nhập VNĐ "+fmt(vA)+" đ")}${kpi("Nhập IDR "+A.ten.toLowerCase(),fu(iA),iA?("≈ "+fmt(iAv)+" đ"):"kỳ này chưa có số")}${kpi("Nguồn lớn nhất",topSp&&topSp.a?topSp.name:'—',topSp&&topSp.a?fmt(topSp.a)+' đ · '+pct(topSp.a/(tA||1)):'')}</div>
-         <div class="grid2">${cc("CO Nhập theo nguồn — 3 kỳ (quy VNĐ)","w1")}${cc("Tỉ trọng nhập "+A.ten.toLowerCase()+" theo loại tiền (quy VNĐ)","w1b")}</div>`
-        +(uRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP USDT — nguyên tệ</div>`
-          +tbl(uRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG USDT</b>',a:uA,b:sumR(uRows,'rb'),c:sumR(uRows,'rc')}]),fu,'Đơn vị: USDT (đúng số trên sheet, chưa quy đổi).'):'')
-        +(iRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP IDR — nguyên tệ</div>`
-          +tbl(iRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG IDR</b>',a:iA,b:sumR(iRows,'rb'),c:sumR(iRows,'rc')}]),fmtn,'Đơn vị: IDR (đúng số trên sheet, chưa quy đổi).'):'')
-        +(vRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP VNĐ — nguyên tệ</div>`
-          +tbl(vRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG VNĐ</b>',a:vA,b:sumR(vRows,'rb'),c:sumR(vRows,'rc')}]),fmtn,'Đơn vị: VNĐ.'):'')
-        +`<div class="small" style="margin:14px 4px 6px;font-weight:700">Tất cả nguồn — quy về VNĐ</div>`
-        +tbl(spRows.map(r=>({name:r.name+(r.tien!=='VNĐ'?' <span class="small">('+r.tien+')</span>':''),a:r.a,b:r.b,c:r.c}))
-            .concat([{name:'<b>TỔNG</b>',a:tA,b:tB,c:tC}]),fmtn,'Đơn vị: VNĐ · USDT quy đổi theo '+fxNote+'. Mỗi ngày dùng tỷ giá của đúng tuần ngày đó nên hai tuần khác nhau có thể khác tỷ giá.');
-     }else{
-       /* chưa đọc được tab mới (chưa xuất bản / mất mạng) → tạm dùng cách cũ để trang không trống */
-       const S3=[A,B,C].map(r=>p13Series(r.f,r.t));
-       spRows=S3[0].map((x,i)=>({name:x.name,a:x.tot,b:S3[1][i].tot,c:S3[2][i].tot})).filter(r=>r.a||r.b||r.c);
-       tA=spRows.reduce((x,r)=>x+r.a,0);tB=spRows.reduce((x,r)=>x+r.b,0);tC=spRows.reduce((x,r)=>x+r.c,0);
-       h+=box('1 · Nhập chi tiết theo SPDV (nguồn tạm)','⚠ Chưa đọc được tab "Data Chi tiết" (gid '+NHAPCT_GID+') — đang tạm gom từ các tab RAW như trước')
-        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab)}${kpi("So "+B.ten.toLowerCase(),tB?chg(tB,tA):'—',tB?fmt(tB)+' đ':'kỳ trước chưa có số')}${kpi("So "+tenC.toLowerCase(),tC?chg(tC,tA):'—',tC?fmt(tC)+' đ':'kỳ trước chưa có số')}</div>
-         <div class="grid2" style="grid-template-columns:1fr">${cc("CO Nhập theo SPDV — 3 kỳ (VND)","w1")}</div>`
-        +tbl(spRows.concat([{name:'<b>TỔNG</b>',a:tA,b:tB,c:tC}]),fmtn,'Đơn vị: VND.');
-     }
-     /* ---------- 2) PVH6 · Tồn kho & tuổi tồn ---------- */
-     h+=box('2 · PVH6 — Tồn kho & tuổi tồn','⚠ Nguồn tồn kho là ẢNH CHỤP HIỆN TẠI (sheet không lưu lịch sử theo ngày) — không so sánh được theo tuần');
-     if(KC&&KC.items&&KC.items.length){
-       const its=KC.items.filter(x=>x.ton>0).sort((a,b)=>b.ton-a.ton);
-       const tot=KC.tot?KC.tot.ton:its.reduce((a,x)=>a+x.ton,0);
-       /* nhãn đầy đủ để không lẫn: "Tồn các game khác" có ở cả BD10F và HQS200 */
-       const nhanDay=x=>(x.pkd&&x.game&&x.pkd!==x.game)?x.pkd+' · '+x.game:(x.label||'—');
-       h+=`<div class="kpis">${kpi("Tổng CO tồn",fmt(tot),"ảnh chụp hiện tại")}${kpi("Số hạng mục còn tồn",fmtn(its.length),"")}${kpi("Tồn lớn nhất",its[0]?nhanDay(its[0]):'—',its[0]?fmt(its[0].ton)+' đ · '+pct(its[0].ton/(tot||1)):'')}${kpi("Top 3 chiếm",pct(its.slice(0,3).reduce((a,x)=>a+x.ton,0)/(tot||1)),"tổng tồn")}</div>
-        <div class="grid2" style="grid-template-columns:1fr">${cc("Tồn theo hạng mục (top 12)","w3")}</div>`
-        /* bảng giữ nguyên bố cục của sheet: Sản phẩm · PKD · Game — tên nhóm chỉ ghi ở dòng đầu như ô gộp */
-        +(function(){let sp0='',pk0='';
-          const dong=KC.items.map(x=>{
-            const sp=x.sp!==sp0?(sp0=x.sp,x.sp||''):'';
-            const pk=(x.pkd&&x.pkd!==pk0)?(pk0=x.pkd,x.pkd):'';
-            const nen=sp?' style="border-top:2px solid #cfd9e6"':'';
-            return `<tr${nen}><td><b>${sp}</b></td><td>${pk}</td><td>${x.game||(pk?'':x.label)}</td>`
-              +`<td class="n">${x.ton?fmtn(x.ton):'—'}</td><td class="n">${x.ton?pct(x.ton/(tot||1)):''}</td>`
-              +`<td class="n">${x.mx?fmtn(x.mx):'—'}</td><td class="small">${x.note||''}</td></tr>`;}).join('');
-          return `<div class="card"><h3>Bảng tồn kho — đúng cấu trúc file TỒN KHO HQGROUP</h3><div class="scroll" style="max-height:520px">
-            <table class="tbl"><thead><tr><th>Sản phẩm</th><th>PKD đang bán</th><th>Game</th><th class="n">Tổng CO tồn</th><th class="n">%</th><th class="n">Tiền kho tối đa</th><th>Ghi chú</th></tr></thead>
-            <tbody>${dong}<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td></td><td></td><td class="n">${fmtn(tot)}</td><td class="n">100%</td><td class="n">${fmtn(KC.tot?KC.tot.mx:0)}</td><td></td></tr></tbody></table></div>
-            <div class="small" style="margin-top:6px">Lấy nguyên trạng từ tab "Tổng tồn HQ": dòng nào trên file trống CO tồn thì ở đây ghi "—". Ô gộp Sản phẩm/PKD được giữ như trên sheet.</div></div>`;})();
-     } else h+=`<div class="note">Chưa đọc được file TỒN KHO HQGROUP — xem trang PVH6 để biết chi tiết lỗi.</div>`;
-     /* ---------- 3) PVH9 · Automation / thủ công ---------- */
-     /* tháng của tuần đang xem = tháng CHIẾM NHIỀU NGÀY NHẤT trong tuần (hoà thì lấy tháng sau):
-        tuần 28/09–04/10 có 4 ngày thuộc T10 nên đi sâu vào T10, không còn bám theo ngày đầu tuần */
-     const dMi={};rangeDays2(A.f,A.t).forEach(k=>{const m=+k.slice(5,7)-1;dMi[m]=(dMi[m]||0)+1;});
-     const mi=+Object.keys(dMi).sort((x,y)=>(dMi[y]-dMi[x])||(y-x))[0], pm=mi>0?mi-1:null;
-     h+=box('3 · PVH9 — Tỉ lệ đơn thủ công / tự động','⚠ Nguồn chỉ có số THEO THÁNG — cột chồng so tỉ lệ giữa các tháng, biểu đồ tròn cho tháng T'+pad2(mi+1));
-     if(AU){
-       const man=AU.man.m,aut=AU.auto.m;
-       const rt=i=>{const t=man[i]+aut[i];return t?aut[i]/t:0;};
-       const tM=man[mi]+aut[mi];
-       h+=`<div class="kpis">${kpi("% Tự động T"+pad2(mi+1),pct(rt(mi)),"đơn Bot / tổng đơn")}${kpi("Tháng trước",pm!=null?pct(rt(pm)):'—',pm!=null?"T"+pad2(pm+1):'')}${kpi("Chênh lệch",pm!=null?((rt(mi)>=rt(pm)?'+':'−')+Math.abs((rt(mi)-rt(pm))*100).toFixed(1).replace('.',',')+' điểm'):'—',"so tháng trước")}${kpi("Đơn T"+pad2(mi+1),fmtn(tM),"tự động "+fmtn(aut[mi])+" · thủ công "+fmtn(man[mi]))}</div>
-        <div class="grid2" style="grid-template-columns:1fr">${cc("Thủ công vs Tự động theo THÁNG (cột chồng) + đường % tự động — cột đậm là T"+pad2(mi+1),"w4")}</div>
-        <div class="grid2">${cc("Tỉ lệ Thủ công / Tự động — T"+pad2(mi+1),"w6")}${cc("Đơn THỦ CÔNG còn lại theo nguồn — T"+pad2(mi+1),"w7")}</div>
-        <div class="card"><h3>Chi tiết nguồn tháng ${pad2(mi+1)}</h3><div class="scroll"><table class="tbl"><thead><tr><th>Nguồn</th><th class="n">Thủ công</th><th class="n">Tự động</th><th class="n">Tổng</th><th class="n">% tự động hoá</th></tr></thead><tbody>
-        ${(function(){const km={};(AU.man.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:0,a:0};km[k.name].m+=k.m[mi]||0;});
-          (AU.auto.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:0,a:0};km[k.name].a+=k.m[mi]||0;});
-          const L=Object.keys(km).filter(n=>km[n].m||km[n].a).sort((x,y)=>(km[y].m+km[y].a)-(km[x].m+km[x].a));
-          const sm=man[mi]||0,sa=aut[mi]||0;
-          return L.map(n=>{const v=km[n],t=v.m+v.a;
-            return `<tr><td>${n}</td><td class="n">${fmtn(v.m)}</td><td class="n">${fmtn(v.a)}</td><td class="n"><b>${fmtn(t)}</b></td><td class="n">${t?pct(v.a/t):'—'}</td></tr>`;}).join('')
-          +`<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG</td><td class="n">${fmtn(sm)}</td><td class="n">${fmtn(sa)}</td><td class="n">${fmtn(sm+sa)}</td><td class="n">${(sm+sa)?pct(sa/(sm+sa)):'—'}</td></tr>`;})()}
-        </tbody></table></div><div class="small" style="margin-top:6px">Cột cuối cho biết mỗi nguồn đã tự động hoá được bao nhiêu phần trăm đơn — nguồn nào còn thấp là chỗ còn dư địa làm Bot.</div></div>`;
-       /* ---- bảng CẢ NĂM theo tháng: xem độ luỹ tiến tự động hoá của từng nguồn ---- */
-       h+=(function(){
-         const km={};(AU.man.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:Array(12).fill(0),a:Array(12).fill(0)};for(let i=0;i<12;i++)km[k.name].m[i]+=k.m[i]||0;});
-         (AU.auto.kids||[]).forEach(k=>{km[k.name]=km[k.name]||{m:Array(12).fill(0),a:Array(12).fill(0)};for(let i=0;i<12;i++)km[k.name].a[i]+=k.m[i]||0;});
-         const ms=[];for(let i=0;i<12;i++)if(man[i]||aut[i])ms.push(i);
-         const names=Object.keys(km).filter(n=>km[n].m.some(x=>x)||km[n].a.some(x=>x))
-           .sort((x,y)=>(km[y].m.reduce((a,b)=>a+b,0)+km[y].a.reduce((a,b)=>a+b,0))-(km[x].m.reduce((a,b)=>a+b,0)+km[x].a.reduce((a,b)=>a+b,0)));
-         if(!ms.length||!names.length)return '';
-         const p1=v=>(v*100).toFixed(1).replace('.',',')+'%';
-         /* ô nguồn chỉ ghi SỐ ĐƠN cho gọn; mức tự động hoá thể hiện bằng độ đậm của màu nền
-            (rê chuột vào ô sẽ thấy % chi tiết). Riêng hàng TỔNG mới ghi % */
-         const cell=(mv,av,hi,isPct)=>{const t=mv+av;if(!t)return `<td class="n" style="color:#b6c2d0">—</td>`;
-           const r=av/t,bg=`background:rgba(99,138,85,${(r*0.42).toFixed(3)})${hi?';outline:2px solid #24594F;outline-offset:-2px':''}`;
-           return `<td class="n" style="${bg}" title="${fmtn(t)} đơn · ${p1(r)} tự động">${isPct?`<b>${p1(r)}</b>`:fmtn(t)}</td>`;};
-         const rows=names.map(n=>{const v=km[n],ym=v.m.reduce((a,b)=>a+b,0),ya=v.a.reduce((a,b)=>a+b,0);
-           return `<tr><td>${n}</td>${ms.map(i=>cell(v.m[i],v.a[i],i===mi)).join('')}${cell(ym,ya,0)}</tr>`;}).join('');
-         const tRow=`<tr style="font-weight:bold;background:#eef4ff"><td>TỔNG · % tự động</td>${ms.map(i=>cell(man[i],aut[i],i===mi,1)).join('')}
-           ${cell(man.reduce((a,b)=>a+b,0),aut.reduce((a,b)=>a+b,0),0,1)}</tr>`;
-         return `<div class="card"><h3>Độ luỹ tiến tự động hoá cả năm — số đơn theo tháng</h3><div class="scroll">
-           <table class="tbl"><thead><tr><th>Nguồn</th>${ms.map(i=>`<th class="n">T${pad2(i+1)}</th>`).join('')}<th class="n">Cả năm</th></tr></thead>
-           <tbody>${rows}${tRow}</tbody></table></div>
-           <div class="small" style="margin-top:6px">Ô của từng nguồn là SỐ ĐƠN trong tháng; nền càng xanh đậm nghĩa là tháng đó nguồn ấy đã tự động hoá càng nhiều (rê chuột vào ô để xem % chi tiết). Hàng cuối là % tự động chung của cả phòng. Cột viền đậm là tháng T${pad2(mi+1)} đang xem.</div></div>`;})();
-     } else h+=`<div class="note">Chưa đọc được tab Automation / thủ công — xem trang PVH9.</div>`;
-     /* mục PVH10 (năng suất đơn thủ công) tạm bỏ khỏi báo cáo tuần — xem trang PVH10 */
-     host.innerHTML=h;
-     grp("w1",spRows.map(r=>r.name),spRows);
-     /* tỉ trọng nhập của tuần này theo loại tiền — cả ba đều đã quy về VNĐ nên so được với nhau */
-     if(spRows.length&&spRows[0].tien){
-       const tt=t=>spRows.filter(r=>r.tien===t).reduce((a,r)=>a+r.a,0);
-       const L=[['USDT',tt('USDT'),'#357D71'],['IDR',tt('IDR'),'#8E7CC3'],['VNĐ',tt('VNĐ'),'#C48D60']].filter(x=>x[1]>0);
-       if(L.length){
-         /* miếng nhỏ quá thì chữ không nằm vừa trong miếng (IDR, VNĐ chỉ vài %) nên % được ghi
-            luôn ở chú thích bên cạnh, và rê/bấm vào miếng nào cũng hiện đủ số tiền + % của miếng đó */
-         const tg=L.reduce((a,x)=>a+x[1],0),pc=v=>(v/tg*100).toFixed(1).replace('.',',')+'%';
-         const cfg=donut(L.map(x=>x[0]+' · '+pc(x[1])),L.map(x=>x[1]),L.map(x=>x[2]),false,true);
-         cfg.options.plugins.tooltip.callbacks.label=c=>(''+c.label).split(' · ')[0]+': '+fmtn(c.parsed)+' đ · '+pc(c.parsed);
-         cfg.options.plugins.legend.onClick=()=>{};   /* bấm vào chú thích KHÔNG ẩn loại tiền đó (mặc định của Chart.js) */
-         mk("w1b",cfg);
-       }
-     }
-     if(KC&&KC.items&&KC.items.length){const its=KC.items.filter(x=>x.ton>0).sort((a,b)=>b.ton-a.ton).slice(0,12);
-       const nhan=x=>(x.pkd&&x.game&&x.pkd!==x.game)?x.pkd+' · '+x.game:(x.label||'—');
-       mk("w3",{type:'bar',data:{labels:its.map(nhan),datasets:[{data:its.map(x=>x.ton),backgroundColor:'#357D71'}]},options:hbarOpt()});}
-     if(AU){const man=AU.man.m,aut=AU.auto.m;
-       const ms=[];for(let i=0;i<12;i++)if(man[i]||aut[i])ms.push(i);
-       const rt=i=>{const t=man[i]+aut[i];return t?aut[i]/t:0;};
-       const dim=(c,i)=>i===mi?c:c+'66'; /* tháng chứa tuần đang chọn để đậm, các tháng khác nhạt */
-       mk("w4",{type:'bar',data:{labels:ms.map(i=>'T'+pad2(i+1)),datasets:[
-         {label:'Thủ công',data:ms.map(i=>man[i]),backgroundColor:ms.map(i=>dim(RED,i)),stack:'s',order:2},
-         {label:'Tự động',data:ms.map(i=>aut[i]),backgroundColor:ms.map(i=>dim(GREEN,i)),stack:'s',order:2},
-         {label:'% tự động',data:ms.map(i=>+(rt(i)*100).toFixed(1)),type:'line',yAxisID:'y1',borderColor:'#24594F',backgroundColor:'#24594F',tension:.3,order:1}]},
-        plugins:[DL_BAR],
-        options:{layout:{padding:{top:18}},plugins:{legend:{display:true,position:'top',labels:{boxWidth:10}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset.yAxisID==='y1'?c.parsed.y+'%':fmt(c.parsed.y))}}},
-         scales:{x:{...noX,stacked:true},y:{...yG,stacked:true,ticks:{callback:fmtAxis}},y1:{position:'right',min:0,max:100,grid:{display:false},ticks:{callback:v=>v+'%'}}}}});
-       /* tròn 1: tỉ lệ thủ công / tự động của tháng đang xem */
-       if(man[mi]||aut[mi])mk("w6",donut(['Thủ công','Tự động'],[man[mi],aut[mi]],[RED,GREEN],0,1));
-       else{const el=document.getElementById("w6");if(el&&el.parentElement&&el.parentElement.parentElement)el.parentElement.parentElement.innerHTML='<h3>—</h3><div class="note" style="margin:0">Tháng '+pad2(mi+1)+' chưa có số.</div>';}
-       /* tròn 2: đơn thủ công còn lại đến từ nguồn nào */
-       {const L=(AU.man.kids||[]).map(k=>({n:k.name,v:k.m[mi]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
-        if(L.length)mk("w7",donut(L.map(x=>x.n),L.map(x=>x.v),BLUE,0,1));
-        else{const el=document.getElementById("w7");if(el&&el.parentElement&&el.parentElement.parentElement)el.parentElement.parentElement.innerHTML='<h3>—</h3><div class="note" style="margin:0">Tháng '+pad2(mi+1)+' chưa có đơn thủ công theo nguồn.</div>';}}}
-   });
- }},
+ PVH15:{title:"PVH15 · Báo cáo tuần",meta:"Chọn tuần → so sánh với TUẦN LIỀN TRƯỚC và CÙNG KỲ THÁNG TRƯỚC (7 ngày cùng vị trí, lùi 1 tháng)",render(host){bcKy(host,'tuan');}},
+ PVH16:{title:"PVH16 · Báo cáo tháng",meta:"Chọn tháng → so sánh với THÁNG LIỀN TRƯỚC và HAI THÁNG TRƯỚC · tháng đang chạy chỉ tính tới hôm nay",render(host){bcKy(host,'thang');}},
  PVH4:{title:"PVH4 · Biến động giá vốn theo tháng — Robux · Razer Gold",meta:"GV ĐV = Σ Thành tiền ÷ Σ SL (bình quân GIA QUYỀN, loại dòng tiền = 0) · Razer: Rate = giá vốn (USD/RG) · cả kỳ, không phụ thuộc bộ lọc ngày",render(host){
    host.innerHTML=spinner("Đang đọc Data Robux · Data Razergold và tính giá vốn gia quyền…");
    Promise.all([costMonths('robux'),costMonths('razer')]).then(([MR,MZ])=>{
@@ -2565,15 +2580,14 @@ function spinner(t){return '<div class="center"><div class="spin"></div>'+t+'</d
 
 /* ===== ROUTER ===== */
 /* ===== PVH15 · BÁO CÁO TUẦN — chọn tuần, so tuần trước & cùng kỳ tháng trước ===== */
-let W15='',M15=null;   /* M15: null = chưa khởi tạo · '' = xem tất cả các tháng */
+let W15='',M15=null,M16='';   /* M15: null = chưa khởi tạo · '' = xem tất cả các tháng */
 /* số tuần trong năm: Tuần 1 = tuần chứa 01/01 (bắt đầu Thứ 2) — khớp cột TUẦN trên sheet */
 const W1START=(function(){const a=new Date(2026,0,1);a.setDate(a.getDate()-((a.getDay()+6)%7));return a;})();
 function wkNo(d){return Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-W1START)/604800000)+1;}
 function w15Init(){if(M15===null){const t=today();M15='2026-'+pad2(t.mo+1);}
  if(W15)return;const d=new Date(TO.y,TO.mo,TO.d);d.setDate(d.getDate()-((d.getDay()+6)%7));
  W15=iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()});}
-function setW15(v){if(v==='thang'&&!M15){const t=today();M15='2026-'+pad2(t.mo+1);}
- W15=v;w15Sync();renderFilters();applyFilter();}
+function setW15(v){W15=v;w15Sync();renderFilters();applyFilter();}
 /* ---- bộ lọc THÁNG cho báo cáo tuần: thu gọn danh sách 50+ tuần xuống các tuần của một tháng ---- */
 function m15Key(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
 /* các tuần của 2026 tính tới hôm nay, mới nhất xếp trước */
@@ -2592,15 +2606,12 @@ function m15Opts(){const t=today();let h=`<option value=""${M15?'':' selected'}>
   h+=`<option value="${v}"${v===M15?' selected':''}>Tháng ${mo+1}/2026${mo===t.mo?' (tháng này)':''}</option>`;}
  return h;}
 function setM15(v){M15=v;
- if(p15Thang()&&!M15){const t=today();M15='2026-'+pad2(t.mo+1);}   /* "Tất cả các tháng" thì không còn tháng nào để báo */
- if(!p15Thang()){
-  const L=w15List().filter(w=>w15TrongThang(w,M15));   /* tuần đang chọn không thuộc tháng mới → lấy tuần gần nhất của tháng đó */
-  const co=L.some(w=>iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()})===W15);
-  if(L.length&&!co)W15=iso({y:L[0].s.getFullYear(),mo:L[0].s.getMonth(),d:L[0].s.getDate()});
- }
+ const L=w15List().filter(w=>w15TrongThang(w,M15));   /* tuần đang chọn không thuộc tháng mới → lấy tuần gần nhất của tháng đó */
+ const co=L.some(w=>iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()})===W15);
+ if(L.length&&!co)W15=iso({y:L[0].s.getFullYear(),mo:L[0].s.getMonth(),d:L[0].s.getDate()});
  w15Sync();renderFilters();applyFilter();}
 /* đồng bộ phạm vi Từ–Đến theo tuần đang chọn để badge "Phạm vi" và Xuất slide khớp nhau */
-function w15Sync(){if(!W15)return;const R=p15Rng(0);
+function w15Sync(){if(!W15)return;const R=w15Rng(W15,0,0);
  const a=parseISO(R.f),b=parseISO(R.t);FROM={y:a.y,mo:a.mo,d:a.d};TO={y:b.y,mo:b.mo,d:b.d};FMONTH=null;FWEEK=null;}
 function rangeDays2(f,t){const a=parseISO(f),b=parseISO(t);const out=[];
  for(let d=new Date(a.y,a.mo,a.d);d<=new Date(b.y,b.mo,b.d);d.setDate(d.getDate()+1))out.push(iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()}));return out;}
@@ -2619,12 +2630,21 @@ function m15Rng(M,dm){const y=+String(M).slice(0,4),mo=+String(M).slice(5)-1+dm;
  return{f:iso({y:s.getFullYear(),mo:s.getMonth(),d:s.getDate()}),t:iso({y:e2.getFullYear(),mo:e2.getMonth(),d:e2.getDate()}),
   no:s.getMonth()+1,ten:'Tháng '+(s.getMonth()+1),
   lab:pad2(s.getDate())+'/'+pad2(s.getMonth()+1)+' – '+pad2(e2.getDate())+'/'+pad2(e2.getMonth()+1)};}
-function p15Thang(){return W15==='thang';}
-/* khoảng kỳ chính/kỳ trước/kỳ trước nữa — dùng chung cho cả hai chế độ */
-function p15Rng(i){return p15Thang()?m15Rng(M15,i):w15Rng(W15,i===-2?0:i,i===-2?-1:0);}
-function w15Opts(){const nay=w15Nay();
- /* lựa chọn đầu tiên: xem CẢ THÁNG — cả trang đổi sang báo cáo tháng */
- let h=M15?`<option value="thang"${p15Thang()?' selected':''}>★ Cả tháng ${+M15.slice(5)}/2026 (báo cáo tháng)</option>`:'';
+/* ---- kỳ báo cáo của PVH15 (tuần) và PVH16 (tháng) ----
+   i = 0 kỳ đang chọn · -1 kỳ liền trước · -2 kỳ đối chiếu thứ ba */
+function bcTrang(KY){return KY==='thang'?'PVH16':'PVH15';}
+function bcRng(KY,i){return KY==='thang'?m15Rng(M16,i):w15Rng(W15,i===-2?0:i,i===-2?-1:0);}
+function bcInit(KY){if(KY==='thang'){if(!M16){const t=today();M16='2026-'+pad2(t.mo+1);}}else w15Init();}
+/* đồng bộ Phạm vi Từ–Đến theo kỳ đang xem để badge và Xuất slide khớp nhau */
+function bcSync(KY){const R=bcRng(KY,0);const a=parseISO(R.f),b=parseISO(R.t);
+ FROM={y:a.y,mo:a.mo,d:a.d};TO={y:b.y,mo:b.mo,d:b.d};FMONTH=null;FWEEK=null;}
+/* ---- PVH16: ô chọn tháng báo cáo ---- */
+function m16Opts(){const t=today();let h='';
+ for(let mo=t.mo;mo>=0;mo--){const v='2026-'+pad2(mo+1);
+  h+=`<option value="${v}"${v===M16?' selected':''}>Tháng ${mo+1}/2026${mo===t.mo?' (tháng này)':''}</option>`;}
+ return h;}
+function setM16(v){M16=v;bcSync('thang');renderFilters();applyFilter();}
+function w15Opts(){const nay=w15Nay();let h='';
  w15List().filter(w=>w15TrongThang(w,M15)).forEach(w=>{const v=iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()});
   h+=`<option value="${v}"${v===W15?' selected':''}>Tuần ${wkNo(w.s)} · ${pad2(w.s.getDate())}/${pad2(w.s.getMonth()+1)} – ${pad2(w.e.getDate())}/${pad2(w.e.getMonth()+1)}${v===nay?' (tuần này)':''}</option>`;});
  return h;}
@@ -2851,7 +2871,7 @@ async function xuatSlideRun(){
   slideClose();
  }catch(e){alert('Không xuất được slide: '+(e&&e.message?e.message:e));}
  finally{if(btn){btn.disabled=false;btn.textContent=old||'⚡ Tạo slide';}}}
-const TIERS=[[1,"Tầng 1 · Điều hành (CEO · Tháng)",["PVH1","PVH2","PVH8","PVH14"]],[2,"Tầng 2 · Kiểm soát (Leader · Tuần)",["PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13"]],[3,"Tầng 3 · Báo cáo tuần",["PVH15"]]];
+const TIERS=[[1,"Tầng 1 · Điều hành (CEO · Tháng)",["PVH1","PVH2","PVH8","PVH14"]],[2,"Tầng 2 · Kiểm soát (Leader · Tuần)",["PVH3","PVH4","PVH5","PVH6","PVH7","PVH9","PVH10","PVH11","PVH12","PVH13"]],[3,"Tầng 3 · Báo cáo tuần & tháng",["PVH15","PVH16"]]];
 function buildNav(){let h='';TIERS.forEach(([t,label,ids])=>{const vis=ids.filter(canSee);if(!vis.length)return;h+=`<div class="tier">${label}</div>`;
  vis.forEach(k=>{h+=`<div class="nav" data-id="${k}" onclick="go('${k}')"><span class="code">${k}</span><span class="dot" style="color:#2e86e6;background:#2e86e6"></span><span>${PAGES[k].title.split('· ')[1]}</span></div>`;});});
  document.getElementById('nav').innerHTML=h;
