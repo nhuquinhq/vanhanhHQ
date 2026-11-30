@@ -1371,7 +1371,7 @@ const PAGES={
  PVH16:{title:"PVH16 · Báo cáo tháng",meta:"Chọn tháng → so sánh với THÁNG LIỀN TRƯỚC và HAI THÁNG TRƯỚC · tháng đang chạy chỉ tính tới hôm nay",render(host){bcKy(host,'thang');}},
  PVH17:{title:"PVH17 · Báo cáo Topup login",meta:"Số lượng đơn và số tiền CO ví theo THÁNG — 3 ví: Steam · Gopay · Genshin · cả kỳ, không phụ thuộc bộ lọc ngày",render(host){
    host.innerHTML=spinner("Đang đọc 3 file Topup login: Steam · Gopay · Genshin…");
-   Promise.all([fxwData(),tpData()]).then(([,T])=>{
+   Promise.all([fxwData(),tpData(),updData()]).then(([,T,U])=>{
      if(curr!=="PVH17")return;
      const S=TP17.filter(s=>T&&T[s.k]),thieu=TP17.filter(s=>!(T&&T[s.k]));
      if(!S.length){host.innerHTML=`<div class="note">⚠ Chưa đọc được file Topup login nào. Kiểm tra lại 3 file đã <b>File → Share → Publish to web</b> đúng tab chưa (Steam gid 1811720206 · Gopay gid 1811720206 · Genshin gid 1620592319).</div>`;return;}
@@ -1440,7 +1440,62 @@ const PAGES={
            <td class="n">${fmtn(tongQv)}</td><td></td></tr>
          </tbody></table></div><div class="small" style="margin-top:6px">${ghiFx}. Cột nguyên tệ là đúng số trên sheet, chưa quy đổi.</div></div>`;
 
-     /* ---------- 3) Chi tiết theo phân loại ví ---------- */
+     /* ---------- 3) Lịch update game — tab "Follow Update (Auto)" ---------- */
+     const ddmmVN=k=>k.slice(8)+'/'+k.slice(5,7);
+     const so0=n=>n?fmtn(n):'0';   /* ô đếm mốc: không có thì ghi 0 cho rõ, không ghi "-" */
+     const lichHTML=ym=>{
+       if(!U)return `<div class="note">⚠ Chưa đọc được tab “Follow Update (Auto)” (gid ${UPD_GID}) — kiểm tra lại tab đã Publish to web chưa.</div>`;
+       const thang={};U.ngay.forEach(k=>thang[k.slice(0,7)]=1);
+       const dsT=Object.keys(thang).sort();
+       if(!dsT.length)return `<div class="note">Tab lịch chưa có ngày nào.</div>`;
+       if(!ym||!thang[ym])ym=dsT[dsT.length-1];
+       const nk=U.ngay.filter(k=>k.slice(0,7)===ym);
+       const td=today(),hnay=td.y+'-'+pad2(td.mo+1)+'-'+pad2(td.d);
+       /* game nào có mốc trong tháng này */
+       const gs=U.game.filter(g=>nk.some(k=>UPD_MOC[U.o(g,k)]));
+       const demT=nk.reduce((a,k)=>a+U.game.filter(g=>U.o(g,k)==='T').length,0);
+       const demMo=nk.reduce((a,k)=>a+U.game.filter(g=>{const v=U.o(g,k);return v==='P1'||v==='P2';}).length,0);
+       const demE=nk.reduce((a,k)=>a+U.game.filter(g=>U.o(g,k)==='E').length,0);
+       const op=dsT.slice().reverse().map(x=>'<option value="'+x+'"'+(x===ym?' selected':'')+'>Tháng '+(+x.slice(5))+'/'+x.slice(0,4)+'</option>').join('');
+       const thu=k=>{const d=parseISO(k);return new Date(d.y,d.mo,d.d).getDay();};
+       const oL=(g,k)=>{const v=U.o(g,k),M=UPD_MOC[v];const cuoi=thu(k)===0||thu(k)===6;
+         if(!M)return `<td style="padding:4px 2px;text-align:center;${cuoi?'background:#f3f6fb;':''}${k===hnay?'box-shadow:inset 0 0 0 2px #2e86e6;':''}"></td>`;
+         return `<td title="${g.ten} · ${ddmmVN(k)} — ${M.ten}" style="padding:4px 2px;text-align:center;${k===hnay?'box-shadow:inset 0 0 0 2px #2e86e6;':''}">
+           <span style="display:inline-block;min-width:22px;padding:2px 3px;border-radius:5px;background:${M.mau};color:${M.chu};font-size:10px;font-weight:800">${v}</span></td>`;};
+       /* tóm tắt chữ: gộp các ngày T liền nhau thành một khoảng cho dễ đọc */
+       const tomTat=g=>{const d=[];
+         for(let j=0;j<nk.length;j++){const v=U.o(g,nk[j]);if(!UPD_MOC[v])continue;
+           if(v==='T'){let e=j;while(e+1<nk.length&&U.o(g,nk[e+1])==='T')e++;
+             d.push('<span style="color:#8a5b12">🔸 '+ddmmVN(nk[j])+(e>j?'–'+ddmmVN(nk[e]):'')+' — Topup Ví'+(e>j?' ('+(e-j+1)+' ngày)':'')+'</span>');j=e;}
+           else if(v==='E')d.push('<span style="color:#1b5fb8">🔔 '+ddmmVN(nk[j])+' — Chốt số dư</span>');
+           else d.push('<span style="color:#0f7a4d">🚀 '+ddmmVN(nk[j])+' — Mở bản mới '+v+'</span>');}
+         return d;};
+       return `<h3>Lịch update game — tháng ${+ym.slice(5)}/${ym.slice(0,4)}</h3>
+        <div class="fg" style="max-width:230px;margin:0 0 10px"><label>Tháng xem</label>
+          <select onchange="tp17Lich(this.value)" style="background:#fff;color:#0b3a8f;border:1px solid #c8d8f0">${op}</select></div>
+        <div class="kpis" style="margin-bottom:12px">
+          ${kpi("Game có lịch",so0(gs.length),"trong tháng "+(+ym.slice(5)))}
+          ${kpi("Lượt ngày Topup Ví",so0(demT),"ô T trên sheet")}
+          ${kpi("Lượt chốt số dư",so0(demE),"ô E")}
+          ${kpi("Lượt mở bản mới",so0(demMo),"ô P1 / P2")}
+        </div>
+        <div class="small" style="margin:0 0 8px">${Object.keys(UPD_MOC).map(v=>`<span style="display:inline-block;min-width:20px;padding:2px 5px;border-radius:5px;background:${UPD_MOC[v].mau};color:${UPD_MOC[v].chu};font-size:10px;font-weight:800;margin-right:4px">${v}</span>${UPD_MOC[v].ten}`).join(' &nbsp;·&nbsp; ')} &nbsp;·&nbsp; ô viền xanh = hôm nay · nền xám = T7/CN</div>
+        ${gs.length?`<div class="scroll" style="max-height:520px"><table class="tbl" style="font-size:11px"><thead><tr>
+          <th style="min-width:150px;position:sticky;left:0;z-index:3">Game</th>
+          ${nk.map(k=>`<th class="n" style="padding:6px 3px;text-align:center">${+k.slice(8)}</th>`).join('')}</tr></thead><tbody>
+          ${gs.map(g=>`<tr><td style="position:sticky;left:0;background:#fff;font-weight:700">${(''+g.ten).replace(/</g,'&lt;')}</td>${nk.map(k=>oL(g,k)).join('')}</tr>`).join('')}
+          </tbody></table></div>
+          <div class="small" style="margin:14px 4px 6px;font-weight:700">Tóm tắt mốc từng game</div>
+          <div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th style="min-width:160px">Game</th><th>Mốc trong tháng</th></tr></thead><tbody>
+          ${gs.map(g=>`<tr><td><b>${(''+g.ten).replace(/</g,'&lt;')}</b></td><td>${tomTat(g).join(' &nbsp;·&nbsp; ')}</td></tr>`).join('')}
+          </tbody></table></div>`
+        :'<div class="note">Tháng này chưa game nào có mốc trên sheet.</div>'}
+        <div class="small" style="margin-top:6px">Nguồn: tab “Follow Update (Auto)” — đúng tab mà bot <b>Update Game Topup Login</b> đang bắn, nên lịch ở đây và tin trên Telegram luôn khớp nhau.</div>`;};
+     window.tp17Lich=function(v){const el=document.getElementById('tp17lich');if(el)el.innerHTML=lichHTML(v);};
+     {const td=today(),ymNay=td.y+'-'+pad2(td.mo+1);
+      h+=box('3 · Lịch update game','T = ngày Topup Ví · E = ngày chốt số dư · P1/P2 = ngày mở bản mới — bảng theo ngày trong tháng')
+       +`<div class="card" id="tp17lich">${lichHTML(ymNay)}</div>`;}
+     /* ---------- 4) Chi tiết theo phân loại ví ---------- */
      const viHTML=m=>{
        const L=[];
        S.forEach(s=>{const src=m?(T[s.k].vi[m]||{}):T[s.k].viAll;
@@ -1460,7 +1515,7 @@ const PAGES={
           </tbody></table></div>`:'<div class="note">Tháng này chưa có giao dịch nào.</div>'}
         <div class="small" style="margin-top:6px">Cột “Phân loại ví” lấy nguyên trạng trên sheet (St1_Sonluu_USD, Paypal 2 - Dung…). Dòng không ghi ví được gom vào “(không ghi ví)”.</div>`;};
      window.tp17Vi=function(v){const el=document.getElementById('tp17vi');if(el)el.innerHTML=viHTML(v||'');};
-     h+=box('3 · Chi tiết theo phân loại ví','Xem từng ví cụ thể đang gánh bao nhiêu đơn và bao nhiêu tiền CO')
+     h+=box('4 · Chi tiết theo phân loại ví','Xem từng ví cụ thể đang gánh bao nhiêu đơn và bao nhiêu tiền CO')
       +`<div class="card" id="tp17vi">${viHTML(mN)}</div>`;
 
      host.innerHTML=h;
@@ -1902,6 +1957,42 @@ function fxwRate(k){if(!FXW)return FX15;if(FXW.map[k])return FXW.map[k];
 function fxwRateIdr(k){if(!FXW||!FXW.idr)return FXIDR15;if(FXW.idr[k])return FXW.idr[k];
  let best=0;for(const x of FXW.idrKeys){if(x<=k)best=FXW.idr[x];else break;}
  return best||FXW.idr[FXW.idrKeys[0]]||FXIDR15;}
+/* ===== LỊCH UPDATE GAME (tab "Follow Update (Auto)") — PVH17 mục 3 =====
+   Khuôn sheet: cột 3 là nhãn, có hàng "Năm" và hàng "Ngày" (mỗi cột một ngày d/m),
+   từ hàng dưới "Ngày" trở xuống mỗi hàng là một game; ô ghi mốc:
+   T = ngày Topup Ví · E = ngày chốt số dư · P1/P2 = ngày mở bản mới.
+   Đọc đúng luật của bot "Update Game Topup Login" để trang và bot không lệch nhau. */
+const UPD_GID="1870309430";
+const UPD_BASE="https://docs.google.com/spreadsheets/d/e/2PACX-1vRYl694JJAvEPsY8uNOXxsLh626QgOQvJGB7SPNwza5qA6Bg0aCb8zUYEEii_OxfO4eydGWaYz0thbX/pub";
+const UPD_MOC={T:{ten:'Topup Ví',mau:'#D9B25A',chu:'#4a3708'},E:{ten:'Chốt số dư',mau:'#2e86e6',chu:'#fff'},
+               P1:{ten:'Mở bản mới P1',mau:'#357D71',chu:'#fff'},P2:{ten:'Mở bản mới P2',mau:'#638A55',chu:'#fff'}};
+let UPDD=null,UPDTS=0;
+function parseUpd(rows){
+ if(!rows||rows.length<5)return null;
+ const N=x=>{if(x==null)return'';let s=''+x;try{s=s.normalize('NFC');}catch(e){}return s.replace(/ /g,' ').replace(/\s+/g,' ').trim();};
+ const S=x=>N(x).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+ let yr=-1,dr=-1;
+ for(let r=0;r<Math.min(rows.length,15);r++){const l=S((rows[r]||[])[3]);
+  if(yr<0&&/^nam$/.test(l))yr=r; if(dr<0&&/^ngay$/.test(l))dr=r;}
+ if(dr<0)return null;
+ const yrow=yr>=0?(rows[yr]||[]):[];
+ const cot={},ngay=[];let nam=0;
+ (rows[dr]||[]).forEach((v,i)=>{
+  const y0=num(yrow[i]);if(y0>2000)nam=y0;           /* ô "Năm" bị gộp → giữ năm gần nhất đọc được */
+  const m=N(v).match(/^(\d{1,2})\/(\d{1,2})$/);if(!m)return;
+  const k=(nam||today().y)+'-'+pad2(+m[2])+'-'+pad2(+m[1]);
+  if(cot[k]==null){cot[k]=i;ngay.push(k);}});
+ if(ngay.length<10)return null;
+ const game=[];
+ for(let r=dr+1;r<rows.length;r++){const t=N((rows[r]||[])[3]);if(t)game.push({ten:t,r:r});}
+ if(!game.length)return null;
+ ngay.sort();
+ const o=(g,k)=>{const c=cot[k];return c==null?'':N((rows[g.r]||[])[c]).toUpperCase();};
+ return{ngay:ngay,cot:cot,game:game,o:o};}
+async function updData(){if(UPDD!==undefined&&UPDD&&Date.now()-UPDTS<RAW_TTL)return UPDD;
+ let o=parseUpd(await loadCSV(UPD_BASE+"?gid="+UPD_GID+"&single=true&output=csv"));
+ if(!o){const r2=await loadCSV(apiURL(UPD_GID)+"&f=upd");if(r2)o=parseUpd(r2);}
+ UPDTS=Date.now();UPDD=o||null;return UPDD;}
 /* ===== PVH17 · TOPUP LOGIN — 3 file ví: Steam · Gopay · Genshin =====
    Mỗi file có một tab "Tổng hợp Giao dịch": hàng tiêu đề nằm khoảng dòng 5, cột ngày tên "Date",
    cột tiền tên "CO ví" (Genshin) · "CO USD" (Steam) · "Giá vốn VNĐ" (Gopay).

@@ -12,6 +12,8 @@ module.exports = async (req, res) => {
     glx2: "2PACX-1vQq0flVcmBo_tCnguArmDmbqpTSPMoiAJUM7nRP1-R2LMECKMm6ofwiQC89Y9HXtJguwq600o7oDMie",
     /* HQS - BẢNG TỶ GIÁ HÀNG TUẦN: hàng "USDT/VND · CO Rate" dùng để quy giá nhập hàng ra VNĐ */
     fxw: "2PACX-1vRBzYH7dMHHBU1PhVf368oCNlLhKhGFclc4VuH9nucqShlrk5fxbYtUUBUUAbYXzm7c3nXO6P7Yb9vQ",
+    /* UPDATE GAME TOPUP LOGIN — lịch update (bot "upd" và PVH17 mục 3) */
+    upd: "2PACX-1vRYl694JJAvEPsY8uNOXxsLh626QgOQvJGB7SPNwza5qA6Bg0aCb8zUYEEii_OxfO4eydGWaYz0thbX",
     /* PVH17 · Topup login — mỗi ví một file riêng */
     tp_steam: "2PACX-1vS5qz5JikgaL2nCpmln9LkcgSlvwDswXFbIb4y8iLem5NYusVqxJtx1rkz3yy6gpspfW8X2aeI-1hVL",
     tp_gopay: "2PACX-1vRomqAFm8lMvTv01E-7k6ClJfzvNIexg_BWU0wKkIqRw4xC3oLXzJFfexXjus30sEdcacqKHOl-8H98",
@@ -31,6 +33,7 @@ module.exports = async (req, res) => {
     glx: new Set(["1473618411"]),
     glx2: new Set(["511652200"]),
     fxw: new Set(["1739295342"]),
+    upd: new Set(["1870309430","1695083394"]),
     tp_steam: new Set(["1811720206"]),
     tp_gopay: new Set(["1811720206"]),
     tp_genshin: new Set(["1620592319"])
