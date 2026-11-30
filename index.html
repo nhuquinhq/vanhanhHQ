@@ -1180,24 +1180,28 @@ const PAGES={
  }},
  PVH15:{title:"PVH15 · Báo cáo tuần",meta:"Chọn tuần → so sánh với TUẦN LIỀN TRƯỚC và CÙNG KỲ THÁNG TRƯỚC (7 ngày cùng vị trí, lùi 1 tháng)",render(host){
    w15Init();w15Sync();
-   document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">Tuần ${w15Rng(W15,0,0).no}: ${w15Rng(W15,0,0).lab}</span> &nbsp; ${PAGES.PVH15.meta}`;
+   {const R0=p15Rng(0);
+    document.getElementById('rmeta').innerHTML=`<span class="badge" style="background:#1e5fd0">${R0.ten}: ${R0.lab}</span> &nbsp; ${p15Thang()?'Chọn “Cả tháng” → so sánh với THÁNG LIỀN TRƯỚC và HAI THÁNG TRƯỚC':PAGES.PVH15.meta}`;}
    host.innerHTML=spinner("Đang gom số liệu tuần: nhập chi tiết · giá vốn Robux · tồn kho · automation · năng suất…");
    Promise.all([ensureRaw(['og','razer','rbx','sc']),ensureFX(),robuxDaily(),gc13Daily(),glxDaily(),slaRows('tc'),khoCTData(),autoTCData(),nhapCTData(),fxwData()]).then(([,,,,,Rt,KC,AU])=>{
      if(curr!=='PVH15')return;
-     const A=w15Rng(W15,0,0),B=w15Rng(W15,-1,0),C=w15Rng(W15,0,-1);
+     const A=p15Rng(0),B=p15Rng(-1),C=p15Rng(-2);
+     const TH=p15Thang();
+     const tenC=TH?C.ten:'Cùng kỳ T.trước';          /* cột thứ 3: tháng trước nữa · hay cùng kỳ tháng trước */
+     const d1=TH?'± tháng':'± tuần',d2=TH?'± 2 tháng':'± tháng';
      const chg=(a,b)=>a?`<span class="${b>=a?'up':'down'}">${b>=a?'+':'−'}${pct(Math.abs(b-a)/a)}</span>`:'—';
      const box=(t,sub)=>`<div style="margin:22px 4px 10px;font-size:13px;font-weight:800;letter-spacing:.4px;color:#5b6b7b;text-transform:uppercase">${t}</div>${sub?`<div class="small" style="margin:-6px 4px 8px">${sub}</div>`:''}`;
      /* bảng 3 kỳ dùng chung: [{name,a,b,c}] */
      const tbl=(rows,fm,unit)=>`<div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Hạng mục</th>
-       <th class="n">Tuần ${A.no}<br><span class="small">${A.lab}</span></th><th class="n">Tuần ${B.no}<br><span class="small">${B.lab}</span></th><th class="n">± tuần</th>
-       <th class="n">Cùng kỳ T.trước<br><span class="small">${C.lab}</span></th><th class="n">± tháng</th></tr></thead><tbody>
+       <th class="n">${A.ten}<br><span class="small">${A.lab}</span></th><th class="n">${B.ten}<br><span class="small">${B.lab}</span></th><th class="n">${d1}</th>
+       <th class="n">${tenC}<br><span class="small">${C.lab}</span></th><th class="n">${d2}</th></tr></thead><tbody>
        ${rows.map(r=>`<tr><td>${r.name}</td><td class="n"><b>${fm(r.a)}</b></td><td class="n">${fm(r.b)}</td><td class="n">${chg(r.b,r.a)}</td><td class="n">${fm(r.c)}</td><td class="n">${chg(r.c,r.a)}</td></tr>`).join('')}
        </tbody></table></div>${unit?`<div class="small" style="margin-top:6px">${unit}</div>`:''}</div>`;
      const grp=(id,names,rows)=>mk(id,{type:'bar',data:{labels:names,datasets:[
-        {label:'Tuần '+A.no,data:rows.map(r=>r.a),backgroundColor:'#357D71'},
-        {label:'Tuần '+B.no,data:rows.map(r=>r.b),backgroundColor:'#94a3b8'},
-        {label:'Cùng kỳ T.trước',data:rows.map(r=>r.c),backgroundColor:'#DCE7D5'}]},options:barOpt(true)});
-     let h=`<div class="small" style="margin:0 4px 8px">So sánh: <b>Tuần ${A.no}</b> (${A.lab}) ↔ <b>Tuần ${B.no}</b> (${B.lab}) ↔ cùng kỳ tháng trước (${C.lab})</div>`;
+        {label:A.ten,data:rows.map(r=>r.a),backgroundColor:'#357D71'},
+        {label:B.ten,data:rows.map(r=>r.b),backgroundColor:'#94a3b8'},
+        {label:tenC,data:rows.map(r=>r.c),backgroundColor:'#DCE7D5'}]},options:barOpt(true)});
+     let h=`<div class="small" style="margin:0 4px 8px">So sánh: <b>${A.ten}</b> (${A.lab}) ↔ <b>${B.ten}</b> (${B.lab}) ↔ <b>${tenC}</b> (${C.lab})</div>`;
      /* ---------- 1) Nhập chi tiết — tab "Data Chi tiết" (Nhập USDT + Nhập VNĐ) ---------- */
      const NS=[A,B,C].map(r=>p15Series(r.f,r.t));
      let spRows,tA,tB,tC;
@@ -1212,11 +1216,11 @@ const PAGES={
        const uA=sumR(uRows,'ra'),iA=sumR(iRows,'ra'),vA=sumR(vRows,'ra'),uAv=sumR(uRows,'a'),iAv=sumR(iRows,'a');
        const fxA=fxwRate(A.f),fxI=fxwRateIdr(A.f);   /* tỷ giá CO của tuần đang xem — để ghi chú cho dễ đối chiếu */
        const f2n=n=>n?n.toLocaleString('vi-VN',{maximumFractionDigits:3}):'-';
-       const fxNote=FXW?('tỷ giá CO theo tuần — tuần '+A.no+': '+fmt(fxA)+' đ/USDT'+(FXW.idr?' · '+f2n(fxI)+' đ/IDR':'')+' (bảng tỷ giá HQS hàng tuần)')
+       const fxNote=FXW?('tỷ giá CO theo tuần — '+(TH?'mỗi ngày quy theo tỷ giá tuần của ngày đó, đầu kỳ: ':A.ten.toLowerCase()+': ')+fmt(fxA)+' đ/USDT'+(FXW.idr?' · '+f2n(fxI)+' đ/IDR':'')+' (bảng tỷ giá HQS hàng tuần)')
                        :('⚠ chưa đọc được bảng tỷ giá tuần — tạm tính '+fmt(FX15)+' đ/USDT · '+f2n(FXIDR15)+' đ/IDR');
        h+=box('1 · Nhập chi tiết — tab "Data Chi tiết"','Mỗi ngày một dòng · giữ nguyên ba nhóm Nhập USDT, Nhập IDR và Nhập VNĐ như trên sheet; số tổng quy VNĐ theo '+fxNote)
-        +`<div class="kpis">${kpi("CO Nhập tuần "+A.no,fmt(tA),A.lab+" · quy VNĐ")}${kpi("So tuần "+B.no,tB?((tA>=tB?'+':'−')+fmt(Math.abs(tA-tB))):'—',tB?chg(tB,tA):'kỳ trước chưa có số')}${kpi("So cùng kỳ tháng trước",tC?((tA>=tC?'+':'−')+fmt(Math.abs(tA-tC))):'—',tC?chg(tC,tA):'kỳ trước chưa có số')}${kpi("Nhập USDT tuần "+A.no,fu(uA),"≈ "+fmt(uAv)+" đ · nhập VNĐ "+fmt(vA)+" đ")}${kpi("Nhập IDR tuần "+A.no,fu(iA),iA?("≈ "+fmt(iAv)+" đ"):"tuần này chưa có số")}${kpi("Nguồn lớn nhất",topSp&&topSp.a?topSp.name:'—',topSp&&topSp.a?fmt(topSp.a)+' đ · '+pct(topSp.a/(tA||1)):'')}</div>
-         <div class="grid2">${cc("CO Nhập theo nguồn — 3 kỳ (quy VNĐ)","w1")}${cc("Tỉ trọng nhập tuần "+A.no+" theo loại tiền (quy VNĐ)","w1b")}</div>`
+        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab+" · quy VNĐ")}${kpi("So "+B.ten.toLowerCase(),tB?((tA>=tB?'+':'−')+fmt(Math.abs(tA-tB))):'—',tB?chg(tB,tA):'kỳ trước chưa có số')}${kpi("So "+tenC.toLowerCase(),tC?((tA>=tC?'+':'−')+fmt(Math.abs(tA-tC))):'—',tC?chg(tC,tA):'kỳ trước chưa có số')}${kpi("Nhập USDT "+A.ten.toLowerCase(),fu(uA),"≈ "+fmt(uAv)+" đ · nhập VNĐ "+fmt(vA)+" đ")}${kpi("Nhập IDR "+A.ten.toLowerCase(),fu(iA),iA?("≈ "+fmt(iAv)+" đ"):"kỳ này chưa có số")}${kpi("Nguồn lớn nhất",topSp&&topSp.a?topSp.name:'—',topSp&&topSp.a?fmt(topSp.a)+' đ · '+pct(topSp.a/(tA||1)):'')}</div>
+         <div class="grid2">${cc("CO Nhập theo nguồn — 3 kỳ (quy VNĐ)","w1")}${cc("Tỉ trọng nhập "+A.ten.toLowerCase()+" theo loại tiền (quy VNĐ)","w1b")}</div>`
         +(uRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP USDT — nguyên tệ</div>`
           +tbl(uRows.map(r=>({name:r.name,a:r.ra,b:r.rb,c:r.rc})).concat([{name:'<b>TỔNG USDT</b>',a:uA,b:sumR(uRows,'rb'),c:sumR(uRows,'rc')}]),fu,'Đơn vị: USDT (đúng số trên sheet, chưa quy đổi).'):'')
         +(iRows.length?`<div class="small" style="margin:14px 4px 6px;font-weight:700">Nhóm NHẬP IDR — nguyên tệ</div>`
@@ -1232,7 +1236,7 @@ const PAGES={
        spRows=S3[0].map((x,i)=>({name:x.name,a:x.tot,b:S3[1][i].tot,c:S3[2][i].tot})).filter(r=>r.a||r.b||r.c);
        tA=spRows.reduce((x,r)=>x+r.a,0);tB=spRows.reduce((x,r)=>x+r.b,0);tC=spRows.reduce((x,r)=>x+r.c,0);
        h+=box('1 · Nhập chi tiết theo SPDV (nguồn tạm)','⚠ Chưa đọc được tab "Data Chi tiết" (gid '+NHAPCT_GID+') — đang tạm gom từ các tab RAW như trước')
-        +`<div class="kpis">${kpi("CO Nhập tuần "+A.no,fmt(tA),A.lab)}${kpi("So tuần "+B.no,tB?chg(tB,tA):'—',tB?fmt(tB)+' đ':'kỳ trước chưa có số')}${kpi("So cùng kỳ tháng trước",tC?chg(tC,tA):'—',tC?fmt(tC)+' đ':'kỳ trước chưa có số')}</div>
+        +`<div class="kpis">${kpi("CO Nhập "+A.ten.toLowerCase(),fmt(tA),A.lab)}${kpi("So "+B.ten.toLowerCase(),tB?chg(tB,tA):'—',tB?fmt(tB)+' đ':'kỳ trước chưa có số')}${kpi("So "+tenC.toLowerCase(),tC?chg(tC,tA):'—',tC?fmt(tC)+' đ':'kỳ trước chưa có số')}</div>
          <div class="grid2" style="grid-template-columns:1fr">${cc("CO Nhập theo SPDV — 3 kỳ (VND)","w1")}</div>`
         +tbl(spRows.concat([{name:'<b>TỔNG</b>',a:tA,b:tB,c:tC}]),fmtn,'Đơn vị: VND.');
      }
@@ -2568,7 +2572,8 @@ function wkNo(d){return Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getD
 function w15Init(){if(M15===null){const t=today();M15='2026-'+pad2(t.mo+1);}
  if(W15)return;const d=new Date(TO.y,TO.mo,TO.d);d.setDate(d.getDate()-((d.getDay()+6)%7));
  W15=iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()});}
-function setW15(v){W15=v;w15Sync();renderFilters();applyFilter();}
+function setW15(v){if(v==='thang'&&!M15){const t=today();M15='2026-'+pad2(t.mo+1);}
+ W15=v;w15Sync();renderFilters();applyFilter();}
 /* ---- bộ lọc THÁNG cho báo cáo tuần: thu gọn danh sách 50+ tuần xuống các tuần của một tháng ---- */
 function m15Key(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
 /* các tuần của 2026 tính tới hôm nay, mới nhất xếp trước */
@@ -2587,12 +2592,15 @@ function m15Opts(){const t=today();let h=`<option value=""${M15?'':' selected'}>
   h+=`<option value="${v}"${v===M15?' selected':''}>Tháng ${mo+1}/2026${mo===t.mo?' (tháng này)':''}</option>`;}
  return h;}
 function setM15(v){M15=v;
- const L=w15List().filter(w=>w15TrongThang(w,M15));   /* tuần đang chọn không thuộc tháng mới → lấy tuần gần nhất của tháng đó */
- const co=L.some(w=>iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()})===W15);
- if(L.length&&!co)W15=iso({y:L[0].s.getFullYear(),mo:L[0].s.getMonth(),d:L[0].s.getDate()});
+ if(p15Thang()&&!M15){const t=today();M15='2026-'+pad2(t.mo+1);}   /* "Tất cả các tháng" thì không còn tháng nào để báo */
+ if(!p15Thang()){
+  const L=w15List().filter(w=>w15TrongThang(w,M15));   /* tuần đang chọn không thuộc tháng mới → lấy tuần gần nhất của tháng đó */
+  const co=L.some(w=>iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()})===W15);
+  if(L.length&&!co)W15=iso({y:L[0].s.getFullYear(),mo:L[0].s.getMonth(),d:L[0].s.getDate()});
+ }
  w15Sync();renderFilters();applyFilter();}
 /* đồng bộ phạm vi Từ–Đến theo tuần đang chọn để badge "Phạm vi" và Xuất slide khớp nhau */
-function w15Sync(){if(!W15)return;const R=w15Rng(W15,0,0);
+function w15Sync(){if(!W15)return;const R=p15Rng(0);
  const a=parseISO(R.f),b=parseISO(R.t);FROM={y:a.y,mo:a.mo,d:a.d};TO={y:b.y,mo:b.mo,d:b.d};FMONTH=null;FWEEK=null;}
 function rangeDays2(f,t){const a=parseISO(f),b=parseISO(t);const out=[];
  for(let d=new Date(a.y,a.mo,a.d);d<=new Date(b.y,b.mo,b.d);d.setDate(d.getDate()+1))out.push(iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()}));return out;}
@@ -2602,8 +2610,21 @@ function w15Rng(mon,dw,dm){const m=parseISO(mon);let s=new Date(m.y,m.mo,m.d);
  if(dm)s=new Date(s.getFullYear(),s.getMonth()+dm,s.getDate());
  const e=new Date(s);e.setDate(s.getDate()+6);
  const F=iso({y:s.getFullYear(),mo:s.getMonth(),d:s.getDate()}),T=iso({y:e.getFullYear(),mo:e.getMonth(),d:e.getDate()});
- return{f:F,t:T,no:wkNo(s),lab:pad2(s.getDate())+'/'+pad2(s.getMonth()+1)+' – '+pad2(e.getDate())+'/'+pad2(e.getMonth()+1)};}
-function w15Opts(){let h='';const nay=w15Nay();
+ return{f:F,t:T,no:wkNo(s),ten:'Tuần '+wkNo(s),lab:pad2(s.getDate())+'/'+pad2(s.getMonth()+1)+' – '+pad2(e.getDate())+'/'+pad2(e.getMonth()+1)};}
+/* ---- CHẾ ĐỘ THÁNG: chọn "Cả tháng" ở ô Tuần báo cáo thì cả trang chuyển sang so 3 THÁNG liền nhau ----
+   dm = 0 tháng đang chọn · -1 tháng trước · -2 hai tháng trước. Tháng đang chạy chỉ tính tới hôm nay. */
+function m15Rng(M,dm){const y=+String(M).slice(0,4),mo=+String(M).slice(5)-1+dm;
+ const s=new Date(y,mo,1),e=new Date(y,mo+1,0);
+ const t=today(),lim=new Date(t.y,t.mo,t.d),e2=e>lim?lim:e;
+ return{f:iso({y:s.getFullYear(),mo:s.getMonth(),d:s.getDate()}),t:iso({y:e2.getFullYear(),mo:e2.getMonth(),d:e2.getDate()}),
+  no:s.getMonth()+1,ten:'Tháng '+(s.getMonth()+1),
+  lab:pad2(s.getDate())+'/'+pad2(s.getMonth()+1)+' – '+pad2(e2.getDate())+'/'+pad2(e2.getMonth()+1)};}
+function p15Thang(){return W15==='thang';}
+/* khoảng kỳ chính/kỳ trước/kỳ trước nữa — dùng chung cho cả hai chế độ */
+function p15Rng(i){return p15Thang()?m15Rng(M15,i):w15Rng(W15,i===-2?0:i,i===-2?-1:0);}
+function w15Opts(){const nay=w15Nay();
+ /* lựa chọn đầu tiên: xem CẢ THÁNG — cả trang đổi sang báo cáo tháng */
+ let h=M15?`<option value="thang"${p15Thang()?' selected':''}>★ Cả tháng ${+M15.slice(5)}/2026 (báo cáo tháng)</option>`:'';
  w15List().filter(w=>w15TrongThang(w,M15)).forEach(w=>{const v=iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()});
   h+=`<option value="${v}"${v===W15?' selected':''}>Tuần ${wkNo(w.s)} · ${pad2(w.s.getDate())}/${pad2(w.s.getMonth()+1)} – ${pad2(w.e.getDate())}/${pad2(w.e.getMonth()+1)}${v===nay?' (tuần này)':''}</option>`;});
  return h;}
