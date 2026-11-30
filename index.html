@@ -622,6 +622,7 @@ function renderFilters(){const f=document.getElementById('filters');if(curr==="S
  if(curr==="PVH15"){ /* trang báo cáo tuần chỉ dùng MỘT bộ lọc: chọn tuần */
   w15Init();
   f.innerHTML=`
+  <div class="fg" style="min-width:150px"><label>Tháng</label><select id="fM15" onchange="setM15(this.value)">${m15Opts()}</select></div>
   <div class="fg" style="min-width:260px"><label>Tuần báo cáo</label><select id="fW15" onchange="setW15(this.value)">${w15Opts()}</select></div>
   <button class="btn" style="background:linear-gradient(90deg,#7c3aed,#2e86e6)" onclick="askOpen()">💬 Hỏi đáp</button>
   <button class="btn" onclick="xuatSlide(this)">📤 Xuất slide</button>
@@ -2560,13 +2561,36 @@ function spinner(t){return '<div class="center"><div class="spin"></div>'+t+'</d
 
 /* ===== ROUTER ===== */
 /* ===== PVH15 · BÁO CÁO TUẦN — chọn tuần, so tuần trước & cùng kỳ tháng trước ===== */
-let W15='';
+let W15='',M15=null;   /* M15: null = chưa khởi tạo · '' = xem tất cả các tháng */
 /* số tuần trong năm: Tuần 1 = tuần chứa 01/01 (bắt đầu Thứ 2) — khớp cột TUẦN trên sheet */
 const W1START=(function(){const a=new Date(2026,0,1);a.setDate(a.getDate()-((a.getDay()+6)%7));return a;})();
 function wkNo(d){return Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-W1START)/604800000)+1;}
-function w15Init(){if(W15)return;const d=new Date(TO.y,TO.mo,TO.d);d.setDate(d.getDate()-((d.getDay()+6)%7));
+function w15Init(){if(M15===null){const t=today();M15='2026-'+pad2(t.mo+1);}
+ if(W15)return;const d=new Date(TO.y,TO.mo,TO.d);d.setDate(d.getDate()-((d.getDay()+6)%7));
  W15=iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()});}
 function setW15(v){W15=v;w15Sync();renderFilters();applyFilter();}
+/* ---- bộ lọc THÁNG cho báo cáo tuần: thu gọn danh sách 50+ tuần xuống các tuần của một tháng ---- */
+function m15Key(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
+/* các tuần của 2026 tính tới hôm nay, mới nhất xếp trước */
+function w15List(){const t=today();const lim=new Date(t.y,t.mo,t.d);
+ let a=new Date(2026,0,1);a.setDate(a.getDate()-((a.getDay()+6)%7));const L=[];
+ for(let i=0;i<54;i++){const s0=new Date(a);s0.setDate(a.getDate()+i*7);if(s0>lim)break;
+  const e0=new Date(s0);e0.setDate(s0.getDate()+6);if(e0<new Date(2026,0,1))continue;L.push({s:s0,e:e0});}
+ return L.reverse();}
+/* tuần vắt qua 2 tháng thì hiện ở CẢ HAI tháng, để không tháng nào bị thiếu tuần */
+function w15TrongThang(w,M){return !M||m15Key(w.s)===M||m15Key(w.e)===M;}
+/* thứ 2 của tuần hiện tại — để đánh dấu "(tuần này)" đúng dù đang lọc tháng nào */
+function w15Nay(){const t=today();const d=new Date(t.y,t.mo,t.d);d.setDate(d.getDate()-((d.getDay()+6)%7));
+ return iso({y:d.getFullYear(),mo:d.getMonth(),d:d.getDate()});}
+function m15Opts(){const t=today();let h=`<option value=""${M15?'':' selected'}>Tất cả các tháng</option>`;
+ for(let mo=t.mo;mo>=0;mo--){const v='2026-'+pad2(mo+1);
+  h+=`<option value="${v}"${v===M15?' selected':''}>Tháng ${mo+1}/2026${mo===t.mo?' (tháng này)':''}</option>`;}
+ return h;}
+function setM15(v){M15=v;
+ const L=w15List().filter(w=>w15TrongThang(w,M15));   /* tuần đang chọn không thuộc tháng mới → lấy tuần gần nhất của tháng đó */
+ const co=L.some(w=>iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()})===W15);
+ if(L.length&&!co)W15=iso({y:L[0].s.getFullYear(),mo:L[0].s.getMonth(),d:L[0].s.getDate()});
+ w15Sync();renderFilters();applyFilter();}
 /* đồng bộ phạm vi Từ–Đến theo tuần đang chọn để badge "Phạm vi" và Xuất slide khớp nhau */
 function w15Sync(){if(!W15)return;const R=w15Rng(W15,0,0);
  const a=parseISO(R.f),b=parseISO(R.t);FROM={y:a.y,mo:a.mo,d:a.d};TO={y:b.y,mo:b.mo,d:b.d};FMONTH=null;FWEEK=null;}
@@ -2579,12 +2603,9 @@ function w15Rng(mon,dw,dm){const m=parseISO(mon);let s=new Date(m.y,m.mo,m.d);
  const e=new Date(s);e.setDate(s.getDate()+6);
  const F=iso({y:s.getFullYear(),mo:s.getMonth(),d:s.getDate()}),T=iso({y:e.getFullYear(),mo:e.getMonth(),d:e.getDate()});
  return{f:F,t:T,no:wkNo(s),lab:pad2(s.getDate())+'/'+pad2(s.getMonth()+1)+' – '+pad2(e.getDate())+'/'+pad2(e.getMonth()+1)};}
-function w15Opts(){const t=today();const lim=new Date(t.y,t.mo,t.d);let h='';
- let a=new Date(2026,0,1);a.setDate(a.getDate()-((a.getDay()+6)%7));const L=[];
- for(let i=0;i<54;i++){const s0=new Date(a);s0.setDate(a.getDate()+i*7);if(s0>lim)break;
-  const e0=new Date(s0);e0.setDate(s0.getDate()+6);if(e0<new Date(2026,0,1))continue;L.push({s:s0,e:e0});}
- L.reverse().forEach((w,i)=>{const v=iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()});
-  h+=`<option value="${v}"${v===W15?' selected':''}>Tuần ${wkNo(w.s)} · ${pad2(w.s.getDate())}/${pad2(w.s.getMonth()+1)} – ${pad2(w.e.getDate())}/${pad2(w.e.getMonth()+1)}${i===0?' (tuần này)':''}</option>`;});
+function w15Opts(){let h='';const nay=w15Nay();
+ w15List().filter(w=>w15TrongThang(w,M15)).forEach(w=>{const v=iso({y:w.s.getFullYear(),mo:w.s.getMonth(),d:w.s.getDate()});
+  h+=`<option value="${v}"${v===W15?' selected':''}>Tuần ${wkNo(w.s)} · ${pad2(w.s.getDate())}/${pad2(w.s.getMonth()+1)} – ${pad2(w.e.getDate())}/${pad2(w.e.getMonth()+1)}${v===nay?' (tuần này)':''}</option>`;});
  return h;}
 /* ===== PVH14: Số dư NCC — gọi /api/ncc kèm id_token Google (server tự verify quyền admin) ===== */
 function nccApi(params){let tok='';try{tok=sessionStorage.getItem('pvh_idtoken')||'';}catch(e){}
