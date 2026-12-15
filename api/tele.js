@@ -775,20 +775,23 @@ async function buildNhap(q) {
   const dU = theoTien("USDT"), dI = theoTien("IDR"), dV = theoTien("VNĐ");
   const rK = rate(key), rI = rateIdr(key);
   const cong = L => L.reduce((a, x) => a + x.v, 0);
+  /* mỗi NCC một dòng cho dễ đọc trên điện thoại — trước đây nối nhau bằng " · " thành một dòng dài */
+  const dong = (L, fm) => L.length ? L.map(x => " • " + fm(x)).join("\n") : " • chưa có số";
   const sU = cong(dU), sI = cong(dI), sV = cong(dV), sT = sU * rK + sI * rI + sV;
   const lines = ["💵 <b>Nhập hàng theo ngày — Phòng vận hành</b>", "🗓 Ngày " + key.slice(3) + "/" + mm + "/2026"];
   lines.push("", "🧮 <b>Tổng nhập quy VNĐ: " + fmt(sT) + " đ</b>");
   lines.push("💵 <b>Nhập USDT: " + fu(sU) + "</b>" + (sU ? " ≈ " + fmt(sU * rK) + " đ (" + pct(sU * rK / sT) + ")" : ""));
-  lines.push(dU.length ? " • " + dU.map(x => tenNg(x.n) + ": " + fu(x.v)).join(" · ") : " • chưa có số");
+  lines.push(dong(dU, x => tenNg(x.n) + ": " + fu(x.v)));
   /* nhóm IDR (ALG, DON…) — giữ nguyên tệ như nhóm USDT, chỉ quy VNĐ ở số tổng */
   if (dI.length || sI) {
     lines.push("🇮🇩 <b>Nhập IDR: " + fmt(sI) + "</b>" + (sI ? " ≈ " + fmt(sI * rI) + " đ (" + pct(sI * rI / sT) + ")" : ""));
-    lines.push(dI.length ? " • " + dI.map(x => tenNg(x.n) + ": " + fmt(x.v)).join(" · ") : " • chưa có số");
+    lines.push(dong(dI, x => tenNg(x.n) + ": " + fmt(x.v)));
   }
   lines.push("🏦 <b>Nhập VNĐ: " + fmt(sV) + " đ</b>" + (sV && sT ? " (" + pct(sV / sT) + ")" : ""));
-  lines.push(dV.length ? " • " + dV.map(x => tenNg(x.n) + ": " + fmt(x.v) + " đ").join(" · ") : " • chưa có số");
-  lines.push("Tỷ giá : " + fmt(rK) + " đ/USDT" + (FXI.length ? " · " + rI.toLocaleString("vi-VN", { maximumFractionDigits: 3 }) + " đ/IDR" : "") +
-             (FXK.length ? "" : " ⚠ tạm tính, chưa đọc được bảng tỷ giá tuần"));
+  lines.push(dong(dV, x => tenNg(x.n) + ": " + fmt(x.v) + " đ"));
+  lines.push("💱 <b>Tỷ giá</b>" + (FXK.length ? "" : " ⚠ tạm tính, chưa đọc được bảng tỷ giá tuần"));
+  lines.push(" • " + fmt(rK) + " đ/USDT");
+  if (FXI.length) lines.push(" • " + rI.toLocaleString("vi-VN", { maximumFractionDigits: 3 }) + " đ/IDR");
   /* ----- lũy kế tháng ----- */
   const congTien = t => P.src.filter(s => s.tien === t).reduce((a, s) => a + sumK(s, days), 0);
   const cU = congTien("USDT"), cI = congTien("IDR"), cV = congTien("VNĐ");
@@ -799,10 +802,10 @@ async function buildNhap(q) {
   /* BQ chỉ ghi bằng USDT (ở dòng dưới) — không ghi BQ quy VNĐ nữa */
   lines.push("", "📈 <b>Lũy kế tháng " + (+mm) + ": " + fmt(cT) + " đ</b>");
   /* lũy kế giữ NGUYÊN TỆ: USDT ghi bằng USDT, VNĐ ghi bằng đồng — % là tỷ trọng trong tổng quy VNĐ */
-  lines.push(" 💵 USDT " + fu(cU) + (cT ? " (" + pct(cUv / cT) + ")" : "") +
-             " · BQ " + fu(cU / (days.length || 1)) + " USDT/ngày" +
-             (cI ? " · 🇮🇩 IDR " + fmt(cI) + (cT ? " (" + pct(cIv / cT) + ")" : "") : "") +
-             " · 🏦 VNĐ " + fmt(cV) + " đ" + (cT ? " (" + pct(cV / cT) + ")" : ""));
+  lines.push(" • 💵 USDT " + fu(cU) + (cT ? " (" + pct(cUv / cT) + ")" : ""));
+  lines.push(" • BQ " + fu(cU / (days.length || 1)) + " USDT/ngày");
+  if (cI) lines.push(" • 🇮🇩 IDR " + fmt(cI) + (cT ? " (" + pct(cIv / cT) + ")" : ""));
+  lines.push(" • 🏦 VNĐ " + fmt(cV) + " đ" + (cT ? " (" + pct(cV / cT) + ")" : ""));
   /* top nguồn trong tháng, quy về VNĐ để xếp chung một thước đo */
   const topNg = P.src.map(s => ({ n: s.name, tien: s.tien, raw: sumK(s, days),
       v: days.reduce((a, k) => a + (s.daily[k] || 0) * quy(s, k), 0) }))
@@ -811,13 +814,13 @@ async function buildNhap(q) {
     const HUY = ["🥇", "🥈", "🥉", "4.", "5."];
     let daGhiUSDT = false;   /* đơn vị USDT chỉ ghi ở nguồn USDT đầu tiên cho gọn */
     lines.push("", "🏅 <b>Nguồn nhập nhiều nhất tháng " + (+mm) + "</b>");
-    lines.push(" " + topNg.slice(0, 5).map((x, i) => {
+    topNg.slice(0, 5).forEach((x, i) => {
       let so;
       if (x.tien === "USDT") { so = fu(x.raw) + (daGhiUSDT ? "" : " USDT"); daGhiUSDT = true; }
       else if (x.tien === "IDR") so = fmt(x.raw) + " IDR";
       else so = fmt(x.v) + " đ";
-      return HUY[i] + " " + tenNg(x.n) + " " + so;
-    }).join(" · "));
+      lines.push(" " + HUY[i] + " " + tenNg(x.n) + " " + so);
+    });
   }
   /* biểu đồ 1 — cả tháng theo ngày, cột chồng: USDT quy đổi + VNĐ */
   const charts = [];
