@@ -31,9 +31,15 @@ const BIET_DANH = {
   "trc": "trcbsv", "trcbsv": "trcbsv",
   "gc": "gcthucong", "gcthucong": "gcthucong", "thucong": "gcthucong",
   "galaxy": "galaxylink", "glx": "galaxylink",
-  "sc": "supercell", "razer": "razergold", "rz": "razergold",
+  "sc": "supercell",
+  /* nguồn Razer/Fazer card trên sheet ghi tắt là "FZR" — gọi kiểu nào cũng ra */
+  "fzr": "fzr", "fazer": "fzr", "fazercard": "fzr", "fazecard": "fzr",
+  "razer": "fzr", "razercard": "fzr", "razergold": "fzr", "rz": "fzr", "rzcard": "fzr",
   "oggaming": "og", "ogg": "og"
 };
+/* từ quá chung, đứng một mình thì KHÔNG được dùng để dò: "card" nằm trong "Giftcard"
+   nên "/nap razer card" từng trả về số của Giftcard — sai nguồn, sai tiền nạp. */
+const TU_CHUNG = ["card", "gold", "data", "ncc", "vi", "san"];
 /* trả về DANH SÁCH nguồn khớp — "bsv" khớp cả BEP - BSV và TRC - BSV nên phải trả nhiều */
 function timNguon(P, chu) {
   const t = nen(chu);
@@ -41,18 +47,18 @@ function timNguon(P, chu) {
   const ten = s => nen(s.name).replace(/^data/, "");
   const hit = P.src.filter(s => t === ten(s) || t.indexOf(ten(s)) > -1);
   if (hit.length) return hit;
-  /* tách câu hỏi thành từng từ, đổi qua biệt danh rồi dò */
   const tu = stripD(chu).replace(/[^a-z0-9]/g, " ").split(/\s+/).filter(Boolean);
-  for (const w0 of tu) {
-    const w = BIET_DANH[w0] || w0;
-    const m = P.src.filter(s => ten(s) === w || ten(s).indexOf(w) > -1 || w.indexOf(ten(s)) > -1);
-    if (m.length) return m;
-  }
-  /* "bep bsv" / "trc bsv" viết rời: ghép các từ liền nhau rồi dò lại */
+  const do1 = w => P.src.filter(s => ten(s) === w || ten(s).indexOf(w) > -1 || w.indexOf(ten(s)) > -1);
+  /* GHÉP TỪ TRƯỚC: "bep bsv" · "razer card" · "galaxy link" phải thắng từ đơn,
+     nếu không "card" trong "razer card" sẽ dính sang Giftcard */
   for (let i = 0; i + 1 < tu.length; i++) {
-    const w = BIET_DANH[tu[i] + tu[i + 1]] || (tu[i] + tu[i + 1]);
-    const m = P.src.filter(s => ten(s) === w || ten(s).indexOf(w) > -1);
-    if (m.length) return m;
+    const gh = tu[i] + tu[i + 1];
+    for (const w of [BIET_DANH[gh], gh]) { if (!w) continue; const m = do1(w); if (m.length) return m; }
+  }
+  /* rồi mới tới từng từ một — bỏ qua các từ quá chung */
+  for (const w0 of tu) {
+    if (TU_CHUNG.indexOf(w0) > -1) continue;
+    for (const w of [BIET_DANH[w0], w0]) { if (!w) continue; const m = do1(w); if (m.length) return m; }
   }
   return [];
 }
