@@ -1245,7 +1245,12 @@ const REPORTS = { pvh10: buildPVH10, nv: buildNS, nhap: buildNhap, l5: buildL5, 
 /* PVH10 (form cũ — đơn thủ công theo game) TẮT từ 02/10/2026: nguồn cũ không còn được cập nhật
    (01/10 chỉ đọc 17 đơn trong khi tab BC đơn ghi gần 600) và tin mới đã có đủ phân loại đơn.
    Bật lại khi cần: đặt biến môi trường TELE_PVH10=1 trên Vercel, không phải sửa code. */
-const REPORTS_OFF = process.env.TELE_PVH10 === "1" ? {} : { pvh10: 1 };
+const REPORTS_OFF = Object.assign(
+  process.env.TELE_PVH10 === "1" ? {} : { pvh10: 1 },
+  /* "Update Game Topup Login" TẮT từ 16/12/2026 theo yêu cầu — phòng vận hành không cần tin này nữa.
+     Bật lại: đặt biến môi trường TELE_UPD=1 trên Vercel, không phải sửa code. */
+  process.env.TELE_UPD === "1" ? {} : { upd: 1, updthang: 1 }
+);
 /* Báo cáo nào gửi vào box nào: mặc định gửi MỌI box đã khai (PVH và PCU).
    Muốn giới hạn riêng một báo cáo thì khai TELE_BOXES_<TÊN>="chatid:topicid,…"
    (ví dụ TELE_BOXES_NV để báo cáo năng suất nhân viên chỉ vào một box). */
